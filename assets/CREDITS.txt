@@ -1,0 +1,26 @@
+Rip Monke - third-party assets
+
+Trees, bushes, rocks and their textures (nature.json, bark.jpg, bark2.jpg,
+rock.jpg, leaves.png, bush.png):
+  "Ultimate Stylized Nature" pack by Quaternius - https://quaternius.com
+  License: CC0 1.0 Universal (public domain). Converted from FBX to a compact
+  binary format and textures resized to 512x512 for use in this game.
+  Source used: https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature
+
+Music (assets/audio/music_*.mp3), all CC0 1.0 (public domain), from OpenGameArt.org:
+  music_jungle.mp3 - "Nocturnal" by Holizna (from "Horror Beats 2")
+  music_lobby.mp3  - "Creepy Ambient Loop" by epb9000
+
+Sound effects (assets/audio/*.mp3), all CC0 1.0 (public domain), from OpenGameArt.org:
+  scream_*.mp3              - rubberduck, "80 CC0 creature SFX"
+  slime_*.mp3, splash_*.mp3 - rubberduck, "40 CC0 water / splash / slime SFX"
+  crunch_*.mp3, rip_01.mp3  - TokyoGeisha, "58 Random Sound Effects"
+  Fetched through the zuujis-cc0 OpenGameArt mirror on GitHub; converted to mono
+  MP3 and volume-normalized.
+
+All other models, textures, gore and effects are made in code inside index.html.
+
+Code libraries (bundled, MIT licence):
+- three.js r149, (c) three.js authors, https://github.com/mrdoob/three.js
+- PeerJS 1.5.5, (c) Michelle Bu and Eric Zhang, https://github.com/peers/peerjs
+  Online play outside claude.ai uses the free public PeerJS signalling server (0.peerjs.com).

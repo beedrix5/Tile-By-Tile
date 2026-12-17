@@ -1,0 +1,17 @@
+{
+  "name": "Rip Monke",
+  "short_name": "Rip Monke",
+  "description": "A legless monke gore game. Push the floor with your arms, then rip other monkes apart.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b0f0d",
+  "theme_color": "#0b0f0d",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
