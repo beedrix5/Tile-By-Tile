@@ -71,6 +71,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
           <li>Maps: the red portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall.</li>
+          <li>Mining: in the caves, grab the pickaxe off the table by the entrance and swing it at silver and gold rocks. Sell the ore at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
           <li>Multiplayer: anyone else who has this page open on claude.ai shows up as a monke. Punch their head to knock it off, or grab their head or hand and pull to rip it off.</li>
         </ul>
@@ -81,6 +82,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Mouse to look, WASD to move, Space to jump.</li>
           <li>Left click: right hand. Right click: left hand. Click an arm or head to rip it, click a body to carry it, click empty air to punch.</li>
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
+          <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore.</li>
           <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
@@ -683,6 +685,7 @@ const QUESTS = [
   { k: 'washes', t: n => n === 1 ? 'Wash the blood off in the jungle pond' : `Wash off in the pond ${n} times`, g: [1, 10] },
   { k: 'selfHead', t: n => n === 1 ? 'Rip your own head off' : `Rip your own head off ${n} times`, g: [1, 10] },
   { k: 'pvpHeads', t: n => n === 1 ? "Rip another player's head off" : `Rip ${n} players' heads off`, g: [1, 10, 25] },
+  { k: 'ores', t: n => `Mine ${n} silver or gold ore`, g: [10, 50, 150] },
   { k: 'monsterKills', t: n => n === 1 ? 'Rip the monster\'s head off in the pit' : `Rip the monster's head off ${n} times`, g: [1, 5] },
 ];
 let qs = { c: {}, lv: {}, seen: [] };
@@ -720,7 +723,7 @@ function drawQuestBoard(g, w, h) {
   g.fillStyle = '#c3141f'; g.font = '84px "Rubik Wet Paint", sans-serif'; g.textAlign = 'left'; g.fillText('QUESTS', 44, 104);
   g.fillStyle = '#efe6d2'; g.font = '600 34px Rubik, sans-serif'; g.textAlign = 'right'; g.fillText(`${done}/${all} done · ${shop.coins} coins`, w - 44, 96); g.textAlign = 'left';
   QUESTS.forEach((q, i) => {
-    const y = 158 + i * 78, fin = qDone(q), goal = qGoal(q), c = Math.min(qs.c[q.k] || 0, goal);
+    const y = 150 + i * 72, fin = qDone(q), goal = qGoal(q), c = Math.min(qs.c[q.k] || 0, goal);
     g.fillStyle = fin ? '#5dff9a' : '#efe6d2'; g.font = '600 29px Rubik, sans-serif';
     const rwI = !(qs.lv[q.k] || 0) && QUEST_ITEM[q.k] ? itemById(QUEST_ITEM[q.k]) : null;
     g.fillText((fin ? '✔ ' : '') + q.t(goal), 44, y);
@@ -1024,7 +1027,7 @@ const CX = 200, CAVE_SPAWN = new V3(CX, 0, 11);
   for (let i = 0; i < 44; i++) {
     const t = R(-14, 14), side = i % 4, s = R(1.4, 3);
     const p = side === 0 ? new V3(CX + t, R(0, 6), -14.4) : side === 1 ? new V3(CX + t, R(0, 6), 14.4) : side === 2 ? new V3(CX - 14.4, R(0, 6), t) : new V3(CX + 14.4, R(0, 6), t);
-    if (side === 1 && Math.abs(t) < 2.2) continue; // keep the portal clear
+    if (side === 1 && (Math.abs(t) < 2.2 || (t > -9.8 && t < -1.8))) continue; // keep the portal and the ore machine clear
     addStatic(DOD, rockM, p, new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(s, s * R(.7, 1.2), s));
   }
   for (let i = 0; i < 26; i++) addStatic(DOD, rockDarkM, new V3(CX + R(-14, 14), 7, R(-14, 14)), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(R(1, 2.5), R(.5, 1), R(1, 2.5)));
@@ -1564,7 +1567,7 @@ function removeNPC(n) { n.removed = true; n.alive = false; scene.remove(n.g); co
 function addDebris(obj, vel, r) {
   const d = { obj, vel: vel.clone(), ang: new V3(R(-7, 7), R(-7, 7), R(-7, 7)), r, held: null, rest: false, drip: 4, qRel: new THREE.Quaternion() };
   debris.push(d);
-  if (debris.length > 170) { const i = debris.findIndex(x => !x.held); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
+  if (debris.length > 170) { const i = debris.findIndex(x => !x.held && !x.keep); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
   return d;
 }
 const zoneKey = x => x > 150 ? 'caves' : x > 50 ? 'jungle' : x < -150 ? 'mall' : x < -50 ? 'pit' : 'lobby';
@@ -1740,6 +1743,7 @@ function respawn() {
 const tmpC = new V3();
 function tryGrab(h, desk) {
   const o = other(h);
+  if (desk && o.held && o.held.type === 'debris' && o.held.d.pick) { deskSwing(o); return; }
   if (!desk) {
     if (self.head && h.pos.distanceTo(HEAD) < .25 * self.S) { h.held = { type: 'selfHead', start: h.pos.distanceTo(HEAD) }; buzz(h, .4, 40); return; }
     if (o.intact && !o.grip && !o.touching && distToSeg(h.pos, shoulder(o, new V3()), o.pos) < .1 * self.S) { h.held = { type: 'selfArm', o, start: h.pos.distanceTo(o.pos) }; buzz(h, .4, 40); return; }
@@ -1762,16 +1766,19 @@ function tryGrab(h, desk) {
   for (const r of ropes) { if (!r.K.grab) continue; for (let i = 0; i < r.pts.length; i++) { if (r.pins[i]) continue; const s = score(r.pts[i], .035) - .01; if (s < bd) { bd = s; best = { rope: r, i, c: r.pts[i].clone() }; } } }
   remoteGrabCandidates(score, (s, b) => { if (s < bd) { bd = s; best = b; } });
   shopGrabCandidates(score, (s, b) => { if (s < bd) { bd = s; best = b; } });
+  mineGrabCandidates(score, (s, b) => { if (s < bd) { bd = s; best = b; } });
   if (!best) { if (desk) h.punchT = .28; return; }
   if (desk) h.pos.copy(best.c);
   if (best.rp) { h.held = { type: 'remote', rp: best.rp, part: best.part }; buzz(h, .6, 60); return; }
   if (best.shop) { useShopItem(best.shop, h); return; }
+  if (best.mine) { useMineButton(best.mine, h); return; }
   if (best.rope) {
     const fn = () => h.pos; best.rope.pins[best.i] = fn; h.held = { type: 'rope', fn };
     sfx('slime', .5, best.c, R(.9, 1.2));
   } else if (best.d) {
     const d = best.d; d.held = h; d.rest = false; h.held = { type: 'debris', d };
     d.qRel.copy(h.quat).invert().multiply(d.obj.quaternion);
+    if (d.pick) { d.qRel.copy(PICK_GRIP); d.tipsOk = false; if (!msgPlane.visible) showMsg(desk ? 'Got the pickaxe. Aim at a silver or gold rock and click the other button to swing.' : 'Got the pickaxe. Swing it hard at the silver and gold rocks.', 3); }
   } else if (best.p.name === 'torso' && o.held && o.held.type === 'npc' && o.held.n === best.n) {
     h.held = { type: 'half', n: best.n, start: h.pos.distanceTo(o.pos), t: 0 };
     if (best.n.alive) npcScream(best.n, 1, best.c, 1.2);
@@ -1830,7 +1837,7 @@ function updateHeld(h, dt) {
     if (stretch > .2) ripSplit(H.n, h, o);
   } else if (H.type === 'debris') {
     const d = H.d; d.obj.position.copy(h.pos); d.obj.quaternion.copy(h.quat).multiply(d.qRel); d.vel.copy(h.vel);
-    if (Math.random() < .25) blood(h.pos, null, 1, 0, .3);
+    if (d.pick) pickSwing(h, d, dt); else if (Math.random() < .25) blood(h.pos, null, 1, 0, .3);
   } else if (H.type === 'npc') {
     const n = H.n; if (n.removed) { h.held = null; return; }
     n.g.position.copy(h.pos).add(H.off); n.g.rotation.z = Math.sin(now * (n.alive ? 18 : 3)) * .25;
@@ -2082,10 +2089,16 @@ function updateHands(dt) {
         const sw = Math.sin(t * Math.PI * 2);
         local.set(sw * .16 * h.s, .02 - Math.abs(Math.cos(t * Math.PI * 2)) * .03, -.12);
       }
+      if (h.swingT > 0) { const t = 1 - Math.max(0, h.swingT) / .32; local.y += .32 * Math.cos(t * Math.PI) - .05; local.z -= .2 * Math.sin(t * Math.PI); }
       const target = camera.localToWorld(local);
       const ripping = h.held && (h.held.type === 'part' || h.held.type === 'remote');
-      h.pos.lerp(target, 1 - Math.exp(-(h.punchT > 0 || h.wipeT > 0 ? 30 : ripping ? .28 : 13) * dt));
+      h.pos.lerp(target, 1 - Math.exp(-(h.punchT > 0 || h.wipeT > 0 || h.swingT > 0 ? 30 : ripping ? .28 : 13) * dt));
       h.quat.copy(HEADQ);
+      if (h.swingT > 0) {
+        h.swingT -= dt; const t = 1 - Math.max(0, h.swingT) / .32;
+        h.quat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.9 - 2.1 * t, 0, 0)));
+        if (!h.swingHit && t > .55) { h.swingHit = true; deskPickHit(h); }
+      }
     }
     h.vel.copy(h.pos).sub(h.prev).divideScalar(Math.max(dt, 1e-3));
     if (h.vel.length() > 25) h.vel.setLength(25);
@@ -2431,7 +2444,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); updateMining(dt); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies();
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -2938,6 +2951,223 @@ function updatePreview(dt) {
 for (const q of QUESTS) { const lv = qs.lv[q.k] || 0; for (let l = 1; l <= lv; l++) if (l > ((shop.paid || {})[q.k] || 0)) questReward(q.k, l); }
 shop.paid = Object.fromEntries(QUESTS.map(q => [q.k, qs.lv[q.k] || 0])); saveShop();
 buildPreview();
+
+// ---------- mining in the caves: ore rocks, pickaxes, bags and the ore machine ----------
+const ORES = {
+  silver: { name: 'Silver', price: 3, hp: 4, minPower: 1, m: new THREE.MeshPhongMaterial({ color: 0xdfe4ee, specular: 0xffffff, shininess: 110, emissive: 0x1c2028 }) },
+  gold: { name: 'Gold', price: 10, hp: 8, minPower: 2, m: new THREE.MeshPhongMaterial({ color: 0xffc23a, specular: 0xfff0a0, shininess: 110, emissive: 0x3a2400 }) },
+};
+const PICKS = [
+  { id: 'rusty', name: 'Rusty Pick', price: 0, power: 1, c: 0x7a4a2e },
+  { id: 'iron', name: 'Iron Pick', price: 80, power: 2, c: 0xb8bcc4 },
+  { id: 'goldpick', name: 'Gold Pick', price: 300, power: 3, c: 0xe0b030 },
+  { id: 'crystal', name: 'Crystal Pick', price: 900, power: 5, c: 0x3ae0ff, glow: true },
+];
+const BAGS = [
+  { id: 'pockets', name: 'Pockets', price: 0, cap: 5 },
+  { id: 'pouch', name: 'Pouch', price: 40, cap: 15 },
+  { id: 'sack', name: 'Ore Sack', price: 150, cap: 40 },
+  { id: 'backpack', name: 'Big Backpack', price: 450, cap: 100 },
+];
+let mine = { ore: { silver: 0, gold: 0 }, picks: ['rusty'], pick: 'rusty', bags: ['pockets'], mined: 0 };
+try { const s = JSON.parse(localStorage.getItem('ripmonke.mine') || 'null'); if (s && s.ore) mine = Object.assign(mine, s); } catch (e) { }
+const saveMine = () => { try { localStorage.setItem('ripmonke.mine', JSON.stringify(mine)); } catch (e) { } };
+const curPick = () => PICKS.find(p => p.id === mine.pick) || PICKS[0];
+const bagCap = () => Math.max(...BAGS.filter(b => mine.bags.includes(b.id)).map(b => b.cap));
+const bagUsed = () => mine.ore.silver + mine.ore.gold;
+const inCaves = () => mode !== 'menu' && zoneKey(HEAD.x) === 'caves';
+
+// ---- ore rocks
+const oreRockM = lam(0x6a625c, null, { flatShading: true });
+const oreNodes = [];
+function makeOreNode(type, x, y, z) {
+  const g = new THREE.Group(); g.position.set(CX + x, y, z); scene.add(g);
+  const rock = new THREE.Mesh(DOD, oreRockM); rock.scale.set(.42, .32, .38); rock.position.y = .2; rock.rotation.set(R(0, 3), R(0, 3), 0); g.add(rock);
+  for (let i = 0; i < (type === 'gold' ? 9 : 7); i++) {
+    const a = R(0, 6.28), e = R(.1, 1.2), m = new THREE.Mesh(ICO, ORES[type].m);
+    m.position.set(Math.cos(a) * Math.cos(e) * .36, .2 + Math.sin(e) * .26, Math.sin(a) * Math.cos(e) * .33);
+    m.scale.setScalar(R(.05, .1)); m.rotation.set(R(0, 3), R(0, 3), 0); g.add(m);
+  }
+  const n = { type, g, pos: new V3(CX + x, y + .22, z), r: .42, hp: ORES[type].hp, cd: 0, respawnT: 0, shake: 0 };
+  oreNodes.push(n); return n;
+}
+for (const [x, y, z] of [[-13.5, 0, -2], [-13.5, 0, 6.5], [-8, 0, -13.6], [1.5, 0, -13.6], [13.5, 0, -7], [13.5, 0, .5], [8, 0, 13.5], [4.5, 0, -5], [-7.5, 0, 1.5], [0, 0, -8.5], [-3, 0, 4.5], [7, 0, 3.5]]) makeOreNode('silver', x, y, z);
+for (const [x, y, z] of [[-9.5, 3.7, -13.6], [-3.5, 3.7, -13.6], [13, 2.1, 10.2], [-12.7, 2.2, -10.2], [13.4, 0, -13.3]]) makeOreNode('gold', x, y, z);
+
+// ---- the pickaxe: a real object you pick up off the table and swing
+const PICK_GRIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.15, 0, 0));
+const PICK_TIPS = [new V3(.27, .5, 0), new V3(-.25, .52, 0), new V3(0, .53, 0)];
+const PICK_TABLE = new V3(CX - 2.9, .86, 13.4);
+const woodM = lam(0x6a4422, null, { flatShading: true });
+function makePickMesh(p) {
+  const g = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.017, .022, .64, 6), woodM); handle.position.y = .25; g.add(handle);
+  const m = p.glow ? glowM(p.c) : new THREE.MeshPhongMaterial({ color: p.c, shininess: p.id === 'rusty' ? 10 : 90, specular: 0x888888, flatShading: true });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(.3, .055, .05), m); bar.position.y = .52; g.add(bar);
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.ConeGeometry(.03, .16, 5), m); t.rotation.z = s > 0 ? -Math.PI / 2 - .25 : Math.PI / 2 + .25; t.position.set(s * .2, .5, 0); g.add(t); }
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.026, .026, .07, 6), m); band.position.y = .52; g.add(band);
+  return g;
+}
+let pickD = null;
+function spawnPick() {
+  if (pickD) { if (pickD.held) { const h = pickD.held; h.held = null; } scene.remove(pickD.obj); const i = debris.indexOf(pickD); if (i >= 0) debris.splice(i, 1); }
+  const g = new THREE.Group(); g.add(makePickMesh(curPick()));
+  g.position.copy(PICK_TABLE); g.rotation.set(0, 0, Math.PI / 2); scene.add(g);
+  pickD = addDebris(g, new V3(), .14); pickD.rest = true; pickD.keep = true; pickD.pick = true; pickD.drip = 0;
+  pickD.tips = PICK_TIPS.map(() => new V3()); pickD.tipsOk = false;
+}
+spawnPick();
+
+// ---- the ore machine, by the cave entrance
+const MACH = new V3(CX - 6.5, 0, 13.6), MACH_FZ = 12.95;
+const mineButtons = [];
+let mineScreen = null;
+function buildOreMachine() {
+  const metal = new THREE.MeshPhongMaterial({ color: 0x34343c, shininess: 50, specular: 0x555555 }), trim = lam(0x8a6a18), chuteM = new THREE.MeshPhongMaterial({ color: 0x1c1c22, shininess: 30 });
+  addBox(MACH.x, 0, MACH.z, 3.4, 2.7, 1.3, metal, false, 1);
+  addBox(MACH.x, 2.7, MACH.z, 3.6, .12, 1.4, trim, false, 1);
+  addBox(MACH.x - 1.85, 0, MACH.z, .1, 2.7, 1.32, trim, false, 1); addBox(MACH.x + 1.85, 0, MACH.z, .1, 2.7, 1.32, trim, false, 1);
+  addBox(MACH.x, 0, MACH.z - .78, 3.0, .32, .3, chuteM, false, 1); addBox(MACH.x, .32, MACH.z - .9, 3.0, .04, .06, trim, false, 1); // the ore chute
+  // the pickaxe table
+  addBox(PICK_TABLE.x, 0, PICK_TABLE.z, 1, .8, .6, woodM, false, 1);
+  const lamp = new THREE.PointLight(0xffc860, 1.6, 9, 1.4); lamp.position.set(MACH.x, 3.2, MACH.z - 1.6); scene.add(lamp);
+  mineScreen = sign(1024, 520, 2.9, new V3(MACH.x, 1.98, MACH_FZ - .012), Math.PI, drawMineScreen);
+  const xs = [-1.17, -.39, .39, 1.17];
+  PICKS.forEach((p, i) => mineButtons.push({ kind: 'pick', it: p, pos: new V3(MACH.x - xs[i], 1.08, MACH_FZ - .02) }));
+  mineButtons.push({ kind: 'sell', pos: new V3(MACH.x - xs[0], .7, MACH_FZ - .02) });
+  BAGS.slice(1).forEach((b, i) => mineButtons.push({ kind: 'bag', it: b, pos: new V3(MACH.x - xs[i + 1], .7, MACH_FZ - .02) }));
+  for (const b of mineButtons) {
+    addBox(b.pos.x, b.pos.y - .15, MACH_FZ - .04, .7, .3, .08, b.kind === 'sell' ? lam(0x1d6a34) : lam(0x6a1a1e), false, 1);
+    b.sign = sign(512, 200, .68, new V3(b.pos.x, b.pos.y, MACH_FZ - .085), Math.PI, drawMineButton(b));
+  }
+}
+function drawMineScreen(g, w, h) {
+  g.fillStyle = '#0d1410'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffc23a'; g.lineWidth = 10; g.strokeRect(6, 6, w - 12, h - 12);
+  g.fillStyle = '#ffc23a'; g.font = '800 70px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('ORE EXCHANGE', w / 2, 86);
+  g.font = '700 44px Rubik, sans-serif'; g.textAlign = 'left';
+  g.fillStyle = '#e8ecf4'; g.fillText(`Silver: ${mine.ore.silver}   (${ORES.silver.price} coins each)`, 50, 160);
+  g.fillStyle = '#ffd25a'; g.fillText(`Gold: ${mine.ore.gold}   (${ORES.gold.price} coins each)`, 50, 222);
+  g.fillStyle = '#efe6d2'; g.fillText(`Bag: ${bagUsed()} / ${bagCap()}`, 50, 284);
+  g.textAlign = 'right'; g.fillStyle = '#ffd23f'; g.fillText(`${shop.coins} coins`, w - 50, 284);
+  g.fillStyle = '#9fd8b0'; g.font = '600 30px Rubik, sans-serif'; g.textAlign = 'left';
+  wrapText(g, `Using: ${curPick().name}. Grab the pickaxe off the table and swing it at the silver and gold rocks. Gold needs an Iron Pick or better. Grab a button below to buy or sell.`, 50, 352, w - 100, 40);
+}
+function mineBtnState(b) {
+  if (b.kind === 'sell') return 'sell';
+  if (b.kind === 'pick') return !mine.picks.includes(b.it.id) ? 'buy' : mine.pick === b.it.id ? 'using' : 'owned';
+  return mine.bags.includes(b.it.id) ? 'owned' : 'buy';
+}
+function drawMineButton(b) {
+  return (g, w, h) => {
+    const st = mineBtnState(b);
+    g.fillStyle = st === 'sell' ? '#123a1e' : '#1a1214'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = st === 'sell' ? '#5dff9a' : st === 'using' ? '#5dff9a' : st === 'owned' ? '#4fe0ff' : '#ffd23f'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.textAlign = 'center'; g.fillStyle = '#efe6d2'; g.font = '800 50px Rubik, sans-serif';
+    if (st === 'sell') { g.fillText('SELL ORE', w / 2, 88); g.font = '700 38px Rubik, sans-serif'; g.fillStyle = '#5dff9a'; g.fillText(`+${mine.ore.silver * ORES.silver.price + mine.ore.gold * ORES.gold.price} coins`, w / 2, 152); return; }
+    g.fillText(b.it.name.toUpperCase(), w / 2, 84);
+    g.font = '700 36px Rubik, sans-serif'; g.fillStyle = g.strokeStyle;
+    const extra = b.kind === 'pick' ? `power ${b.it.power}` : `holds ${b.it.cap}`;
+    g.fillText(st === 'buy' ? `${b.it.price} coins · ${extra}` : st === 'using' ? `USING · ${extra}` : b.kind === 'pick' ? `OWNED · grab to use` : `OWNED · ${extra}`, w / 2, 150);
+  };
+}
+function redrawMine() { mineScreen && mineScreen.redraw(); for (const b of mineButtons) b.sign.redraw(); }
+function mineGrabCandidates(score, take) {
+  if (!inCaves()) return;
+  for (const b of mineButtons) take(score(b.pos, .2), { mine: b, c: b.pos.clone() });
+}
+function useMineButton(b, h) {
+  const st = mineBtnState(b);
+  buzz(h, .7, 80); sfx('crunch', .5, b.pos, 1.8);
+  if (st === 'sell') {
+    const n = bagUsed(); if (!n) { showMsg('Your bag is empty. Mine some silver and gold first.', 3); return; }
+    const coins = mine.ore.silver * ORES.silver.price + mine.ore.gold * ORES.gold.price;
+    mine.ore.silver = mine.ore.gold = 0; saveMine(); addCoins(coins, true);
+    showMsg(`Sold ${n} ore for ${coins} coins. You have ${shop.coins}.`, 3);
+  } else if (st === 'buy') {
+    const it = b.it;
+    if (shop.coins < it.price) { showMsg(`The ${it.name} costs ${it.price} coins. You have ${shop.coins}. Sell ore or rip monkes for more.`, 3.5); return; }
+    shop.coins -= it.price; saveShop(); addCoins(0, true);
+    if (b.kind === 'pick') { mine.picks.push(it.id); mine.pick = it.id; spawnPick(); showMsg(`You bought the ${it.name}! It's on the table.`, 3); }
+    else { mine.bags.push(it.id); showMsg(`You bought the ${it.name}. Your bag now holds ${bagCap()} ore.`, 3); }
+    saveMine();
+  } else if (b.kind === 'pick' && st === 'owned') { mine.pick = b.it.id; saveMine(); spawnPick(); showMsg(`Using the ${b.it.name}. It's on the table.`, 2.5); }
+  else showMsg(b.kind === 'pick' ? `You're already using the ${b.it.name}.` : `You already have the ${b.it.name}.`, 2);
+  redrawMine();
+}
+
+// ---- hitting rocks
+function oreChips(n, p, dir, k) {
+  for (let i = 0; i < k; i++) {
+    const g = new THREE.Group(), m = new THREE.Mesh(i % 2 ? ICO : DOD, i % 2 ? ORES[n.type].m : oreRockM); m.scale.setScalar(R(.02, .045)); g.add(m);
+    g.position.copy(p); scene.add(g);
+    const d = addDebris(g, new V3(R(-1.5, 1.5), R(1.5, 3.5), R(-1.5, 1.5)).addScaledVector(dir, -1.5), .03); d.drip = 0;
+  }
+}
+function hitNode(n, h, p) {
+  if (n.respawnT > 0 || now < n.cd) return;
+  n.cd = now + .22; n.shake = .25;
+  const pk = curPick(), dir = h ? h.vel.clone().normalize() : new V3(0, -1, 0);
+  if (pk.power < ORES[n.type].minPower) {
+    sfx('crunch', .4, p, 2.4); if (h) buzz(h, .3, 40);
+    if (!msgPlane.visible) showMsg(`Gold is too hard for the ${pk.name}. Buy an Iron Pick at the ore machine.`, 3);
+    return;
+  }
+  n.hp -= pk.power; oreChips(n, p, dir, 3);
+  sfx('crunch', .7, p, R(1.6, 2.1)); if (h) buzz(h, .9, 70);
+  if (n.hp > 0) return;
+  // the rock breaks: ore goes in the bag
+  const got = n.type === 'gold' ? (Math.random() < .3 ? 2 : 1) : (Math.random() < .35 ? 3 : 2);
+  const space = Math.max(0, bagCap() - bagUsed()), keep = Math.min(got, space);
+  mine.ore[n.type] += keep; mine.mined += keep; saveMine(); redrawMine();
+  if (keep) quest('ores', keep);
+  oreChips(n, n.pos, dir, 8); sfx('crunch', 1, n.pos, 1.2);
+  n.g.visible = false; n.respawnT = R(40, 70);
+  showMsg(keep < got ? (keep ? `+${keep} ${ORES[n.type].name.toUpperCase()}. Bag full (${bagUsed()}/${bagCap()}): sell at the ore machine or buy a bigger bag.` : `Bag full (${bagUsed()}/${bagCap()})! Sell at the ore machine or buy a bigger bag.`)
+    : `+${keep} ${ORES[n.type].name.toUpperCase()} · bag ${bagUsed()}/${bagCap()}`, 2.4);
+}
+// a held pickaxe: its head hits rocks, and monkes, when it moves fast
+const _pt = new V3(), _pv = new V3();
+function pickSwing(h, d, dt) {
+  d.obj.updateMatrixWorld(true);
+  for (let i = 0; i < PICK_TIPS.length; i++) {
+    d.obj.localToWorld(_pt.copy(PICK_TIPS[i]));
+    if (d.tipsOk) {
+      _pv.copy(_pt).sub(d.tips[i]).divideScalar(Math.max(dt, 1e-3));
+      const sp = _pv.length();
+      if (sp > 2) for (const n of oreNodes) if (n.respawnT <= 0 && _pt.distanceTo(n.pos) < n.r + .04) { hitNode(n, h, _pt.clone()); break; }
+      if (sp > 3 && !(h.pickCd > now) && hitNPC(_pt, .07, _pv.clone(), null, true)) { h.pickCd = now + .3; buzz(h, 1, 80); }
+    }
+    d.tips[i].copy(_pt);
+  }
+  d.tipsOk = true;
+}
+// desktop: hold the pickaxe with one button, click the other to swing it
+function deskSwing(h) { if (h.swingT > 0) return; h.swingT = .32; h.swingHit = false; }
+function deskPickHit(h) {
+  const ro = new V3(), rd = new V3(); camera.getWorldPosition(ro); camera.getWorldDirection(rd);
+  let best = null, bt = 2.6;
+  for (const n of oreNodes) {
+    if (n.respawnT > 0) continue;
+    const t = n.pos.clone().sub(ro).dot(rd); if (t < .2 || t > bt) continue;
+    if (ro.clone().addScaledVector(rd, t).distanceTo(n.pos) < n.r + .25) { best = n; bt = t; }
+  }
+  if (best) { const p = ro.clone().addScaledVector(rd, bt - .3); h.vel.copy(rd).multiplyScalar(5); hitNode(best, h, p); return; }
+  const p = ro.clone().addScaledVector(rd, 1.1);
+  if (hitNPC(p, .25, rd.clone().multiplyScalar(7), null, true)) buzz(h, 1, 80);
+}
+function updateMining(dt) {
+  for (const n of oreNodes) {
+    if (n.respawnT > 0) { n.respawnT -= dt; if (n.respawnT <= 0) { n.hp = ORES[n.type].hp; n.g.visible = true; n.g.scale.setScalar(.01); } continue; }
+    if (n.g.scale.x < 1) n.g.scale.setScalar(Math.min(1, n.g.scale.x + dt * 1.5));
+    if (n.shake > 0) { n.shake -= dt; n.g.position.x = n.pos.x + Math.sin(now * 90) * n.shake * .1; } else n.g.position.x = n.pos.x;
+  }
+  // the pickaxe goes back on the table when it's dropped somewhere silly or left behind
+  if (pickD && !pickD.held) {
+    const p = pickD.obj.position, lost = p.y < -3 || zoneKey(p.x) !== 'caves';
+    if (lost || (!inCaves() && p.distanceTo(PICK_TABLE) > .5)) spawnPick();
+  }
+}
+buildOreMachine(); flushStatics();
 
 // ---------- lobby signs ----------
 function buildSigns() {
