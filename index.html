@@ -61,7 +61,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Push the floor and walls with your hands to move. Fling yourself to jump.</li>
           <li>Grip on an arm or head, then pull to rip it off.</li>
           <li>Grab a monke's body to carry it, then throw it hard to splat it.</li>
-          <li>Grab a body with both hands and pull them apart to rip it in half.</li>
+          <li>Grab a body with both hands and pull them apart to rip it in half. Pull up and down to tear it at the waist, or side to side to split it down the middle.</li>
           <li>Throw ripped limbs, heads and organs at other monkes to hurt them.</li>
           <li>Pull the trigger to make a fist. Swing it fast to punch: fists hit harder.</li>
           <li>Monkes are solid: touch or push a head or body and it shoves away from your hand.</li>
@@ -80,7 +80,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
         <ul>
           <li>Mouse to look, WASD to move, Space to jump.</li>
           <li>Left click: right hand. Right click: left hand. Click an arm or head to rip it, click a body to carry it, click empty air to punch.</li>
-          <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half.</li>
+          <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
@@ -1368,12 +1368,18 @@ function headPop(n, vel) {
 }
 // rip a monke in half at the waist. Clipping planes cut the torso; caps, spine, strings and guts fill the gap.
 renderer.localClippingEnabled = true;
-function halfTorso(n, keepUp) {
-  const t = n.parts.torso.mesh, c = t.clone(), local = new THREE.Plane(new V3(0, keepUp ? 1 : -1, 0), keepUp ? .01 : .01), plane = new THREE.Plane();
-  c.children.forEach(m => {
+// copy of a body part with everything on one side of a plane (in the part's own frame) cut away
+function clipClone(src, normal) {
+  const c = src.clone(), local = new THREE.Plane(normal.clone(), .01), plane = new THREE.Plane();
+  c.traverse(m => {
+    if (!m.isMesh) return;
     m.material = m.material.clone(); m.material.clippingPlanes = [plane]; m.material.side = THREE.DoubleSide;
     m.onBeforeRender = () => { plane.copy(local).applyMatrix4(c.matrixWorld); };
   });
+  return c;
+}
+function halfTorso(n, keepUp) {
+  const t = n.parts.torso.mesh, c = clipClone(t, new V3(0, keepUp ? 1 : -1, 0));
   const cap = stump(.21, false); cap.scale.set(1.2, 1, .95); if (!keepUp) cap.rotation.x = Math.PI; c.add(cap);
   // spine sticking out of the wound, ribs poking out on the top half
   const spine = new THREE.Group(); spine.position.set(0, 0, -.12); c.add(spine);
@@ -1384,6 +1390,80 @@ function halfTorso(n, keepUp) {
   n.g.add(c); c.position.copy(t.position); c.rotation.copy(t.rotation);
   return c;
 }
+// split down the middle: each half keeps one arm, half the chest and half the head
+function sideHalf(src, s, isHead) {
+  const c = clipClone(src, new V3(s, 0, 0)), o = -s; // o points out of the wound
+  const flat = (size, sy, sz) => { const cap = stump(size, false); cap.rotation.z = Math.PI / 2; cap.scale.set(sy, .3, sz); cap.position.x = s * .012; return cap; };
+  if (isHead) {
+    if (c.userData.cap) c.userData.cap.visible = false;
+    c.add(flat(.17, 1.05, 1.1));
+    // the brain, cut in half, with its folds showing
+    const br = new THREE.Mesh(lo, brainM); br.scale.set(.02, .085, .11); br.position.set(o * .008, .06, -.02); c.add(br);
+    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.TorusGeometry(.03 + i * .018, .005, 4, 12, 2.6), brainM); f.rotation.set(0, Math.PI / 2, .3); f.position.set(o * .02, .055, -.02); c.add(f); }
+    const eye = new THREE.Mesh(lo, boneM); eye.scale.set(.012, .03, .03); eye.position.set(o * .015, -.02, .12); c.add(eye);
+  } else {
+    c.add(flat(.21, 1.4, .95));
+    // half the spine runs down the wound, ribs curl out from it, guts bulge in the belly
+    for (let i = 0; i < 8; i++) { const v = new THREE.Mesh(lo, boneM); v.scale.set(.02, .024, .032); v.position.set(o * .018, .24 - i * .065, -.13); c.add(v); }
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, .5, 6), lungM); cord.position.set(o * .03, 0, -.13); c.add(cord);
+    for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.007, .009, .2, 5), boneM); r.position.set(o * .02, .16 - i * .07, -.03); r.rotation.x = Math.PI / 2 + .25; c.add(r); }
+    for (let i = 0; i < 5; i++) { const g = new THREE.Mesh(lo, i % 2 ? heartM : lungM); g.scale.set(.025, R(.035, .05), R(.035, .05)); g.position.set(o * .02, R(-.2, .05), R(-.02, .12)); c.add(g); }
+  }
+  return c;
+}
+function ripVertical(n, hA, hB) {
+  if (n.removed) return;
+  const P = n.parts, wasAlive = n.alive;
+  P.torso.mesh.scale.set(1, 1, 1); P.head.mesh.scale.set(1, 1, 1);
+  n.g.updateWorldMatrix(true, true);
+  const cut = P.torso.mesh.localToWorld(new V3()), side = new V3(1, 0, 0).transformDirection(n.g.matrixWorld), up = new V3(0, 1, 0).transformDirection(n.g.matrixWorld);
+  if (wasAlive) npcScream(n, 1, cut, .75);
+  const halves = [];
+  for (const s of [1, -1]) {
+    const w = new THREE.Group(); w.position.copy(cut).addScaledVector(side, s * .06 * NS); scene.add(w);
+    const body = sideHalf(P.torso.mesh, s, false); n.g.add(body); body.position.copy(P.torso.mesh.position); body.rotation.copy(P.torso.mesh.rotation); w.attach(body);
+    if (P.head.attached) { const hd = sideHalf(P.head.mesh, s, true); n.g.add(hd); hd.position.copy(P.head.mesh.position); hd.rotation.copy(P.head.mesh.rotation); w.attach(hd); }
+    const arm = P[s > 0 ? 'armL' : 'armR']; if (arm.attached) { arm.attached = false; w.attach(arm.mesh); }
+    halves.push({ s, w, body });
+  }
+  P.head.attached = false;
+  const [hR, hL] = halves;
+  const hFirst = hA.pos.distanceTo(hR.w.position) < hB.pos.distanceTo(hR.w.position) ? hA : hB;
+  for (const [h, half] of [[hFirst, hR], [hFirst === hA ? hB : hA, hL]]) {
+    const d = addDebris(half.w, new V3(), .2 * NS); d.drip = 12; half.d = d;
+    h.held = { type: 'debris', d }; d.held = h; d.rest = false; d.qRel.copy(h.quat).invert().multiply(d.obj.quaternion);
+    buzz(h, 1, 300); h.gore = Math.min(1, h.gore + .45);
+    emitters.push({ obj: half.w, local: side.clone().multiplyScalar(-half.s * .05), dir: side.clone().multiplyScalar(-half.s), until: now + 10, rate: 2.5 });
+  }
+  // the two halves stay joined by meat, guts and the spinal cord for a moment
+  for (let i = 0; i < 11; i++) {
+    const ja = new V3(0, R(-.25, .25), R(-.14, .14)), jb = ja.clone().add(new V3(0, R(-.03, .03), R(-.03, .03)));
+    makeRope('sinew', objPin(hR.body, ja, hR.w), objPin(hL.body, jb, hL.w), 9, { snapLen: R(.35, 1.3), thick: R(.8, 1.9) });
+  }
+  for (let i = 0; i < 3; i++) {
+    const r = makeRope('guts', objPin(hR.body, new V3(0, R(-.2, .05), R(0, .1)), hR.w), objPin(hL.body, new V3(0, R(-.2, .05), R(0, .1)), hL.w), 22, { len: R(.6, 1.0) });
+    if (r) r.snapLen = R(1.4, 2.4);
+  }
+  makeRope('nerve', objPin(hR.body, new V3(0, .2, -.13), hR.w), objPin(hL.body, new V3(0, .2, -.13), hL.w), 10, { snapLen: R(.5, 1.0), thick: 2.5 });
+  organ('heart', cut, null); organ('liver', cut, null);
+  const top = cut.clone().addScaledVector(up, .35 * NS);
+  blood(cut, null, 420, 0, 4.5); blood(top, up, 140, 3, 1.6); blood(cut, side, 90, 3, 1.4); blood(cut, side.clone().negate(), 90, 3, 1.4);
+  const gy = groundAt(cut.x, cut.z, cut.y + .3); _n.set(0, 1, 0);
+  for (let i = 0; i < 22; i++) splat(new V3(cut.x + R(-1.6, 1.6), gy, cut.z + R(-1.6, 1.6)), _n, R(.1, .45));
+  addPool(cut.x, cut.z, R(.9, 1.3));
+  screenSplat(clamp(1.6 - cut.distanceTo(HEAD), .35, 1)); setTimeout(() => screenSplat(.7), 150);
+  splatSound(1, cut, 420); sfx('rip', 1, cut, .6); sfx('crunch', 1, cut, .6); sfx('crunch', .8, top, .9); sfx('splash', 1, cut, .8);
+  n.alive = false; removeNPC(n);
+  bump('splats'); quest('halves');
+  if (!msgPlane.visible) showMsg('SPLIT DOWN THE MIDDLE', 1.5);
+}
+// which way the hands pull, in the monke's own frame, decides the cut: up/down tears at the waist, sideways splits it
+function splitsVertical(n, hA, hB) {
+  n.g.updateWorldMatrix(true, false);
+  const d = hA.pos.clone().sub(hB.pos).applyQuaternion(n.g.getWorldQuaternion(new THREE.Quaternion()).invert());
+  return Math.abs(d.y) < Math.hypot(d.x, d.z);
+}
+function ripSplit(n, hA, hB) { if (splitsVertical(n, hA, hB)) ripVertical(n, hA, hB); else ripInHalf(n, hA, hB); }
 function ripInHalf(n, hA, hB) {
   if (n.removed) return;
   const P = n.parts, wasAlive = n.alive;
@@ -1609,7 +1689,7 @@ function tryGrab(h, desk) {
     if (self.head && h.pos.distanceTo(HEAD) < .25 * self.S) { h.held = { type: 'selfHead', start: h.pos.distanceTo(HEAD) }; buzz(h, .4, 40); return; }
     if (o.intact && !o.grip && !o.touching && distToSeg(h.pos, shoulder(o, new V3()), o.pos) < .1 * self.S) { h.held = { type: 'selfArm', o, start: h.pos.distanceTo(o.pos) }; buzz(h, .4, 40); return; }
   }
-  if (desk && o.held && o.held.type === 'npc' && !o.held.n.removed) { h.held = { type: 'half', n: o.held.n, start: h.pos.distanceTo(o.pos), t: 0 }; buzz(h, .6, 60); return; }
+  if (desk && o.held && o.held.type === 'npc' && !o.held.n.removed) { h.held = { type: 'half', n: o.held.n, start: h.pos.distanceTo(o.pos), t: 0, vert: !!(keys.ShiftLeft || keys.ShiftRight) }; buzz(h, .6, 60); return; }
   let best = null, bd = desk ? 1e9 : .12 * self.S;
   const ro = new V3(), rd = new V3();
   if (desk) { camera.getWorldPosition(ro); camera.getWorldDirection(rd); }
@@ -1688,11 +1768,11 @@ function updateHeld(h, dt) {
     if (H.n.removed || !o.held || o.held.type !== 'npc' || o.held.n !== H.n) { h.held = null; return; }
     H.t += dt;
     const stretch = h.pos.distanceTo(o.pos) - H.start;
-    H.n.halfRip = { k: clamp(stretch / .2, 0, 1), t: now };
+    H.n.halfRip = { k: clamp(stretch / .2, 0, 1), t: now, v: splitsVertical(H.n, h, o) };
     if (stretch > .05 && Math.random() < dt * 20) blood(H.n.parts.torso.mesh.getWorldPosition(new V3()), null, 2, 0, .6);
     buzz(h, clamp(stretch * 4, .1, 1), 16); buzz(o, clamp(stretch * 4, .1, 1), 16);
     if (H.n.alive && Math.random() < dt * 1.5) npcScream(H.n, 1, H.n.g.position, 1.3);
-    if (stretch > .2) ripInHalf(H.n, h, o);
+    if (stretch > .2) ripSplit(H.n, h, o);
   } else if (H.type === 'debris') {
     const d = H.d; d.obj.position.copy(h.pos); d.obj.quaternion.copy(h.quat).multiply(d.qRel); d.vel.copy(h.vel);
     if (Math.random() < .25) blood(h.pos, null, 1, 0, .3);
@@ -1938,7 +2018,10 @@ function updateHands(dt) {
       const local = new V3(.24 * h.s, -.26 + ext * .14, -.42 - ext * .5);
       if (h.held && h.held.type !== 'part' && h.held.type !== 'remote') local.set(.2 * h.s, -.2, -.62);
       const tearing = (h.held && h.held.type === 'half') || (other(h).held && other(h).held.type === 'half');
-      if (tearing && h.held) local.set(.5 * h.s, -.16, -.55);
+      if (tearing && h.held) {
+        const hh = h.held.type === 'half' ? h.held : other(h).held;
+        if (hh.vert) local.set(.5 * h.s, -.16, -.55); else local.set(.06 * h.s, -.16 + .38 * h.s, -.55);
+      }
       if (h.wipeT > 0) {
         h.wipeT -= dt; const t = 1 - h.wipeT / .9;   // two swipes across the eyes
         const sw = Math.sin(t * Math.PI * 2);
@@ -2000,8 +2083,14 @@ function animateRip(n, dt) {
   if (hr) {
     // torn in half by two hands: the waist stretches and the arms flail
     const k = hr.k;
-    P.torso.mesh.scale.set(1 - k * .15, 1 + k * .55, 1 - k * .15);
-    if (P.head.attached) P.head.mesh.position.y = .78 + k * .17;
+    if (hr.v) {
+      // being split: the body widens down the middle and the head bulges apart
+      P.torso.mesh.scale.set(1 + k * .5, 1 - k * .1, 1 - k * .1);
+      if (P.head.attached) { P.head.mesh.position.y = .78; P.head.mesh.scale.set(1 + k * .35, 1, 1); }
+    } else {
+      P.torso.mesh.scale.set(1 - k * .15, 1 + k * .55, 1 - k * .15);
+      if (P.head.attached) P.head.mesh.position.y = .78 + k * .17;
+    }
     for (const [key, s] of [['armL', 1], ['armR', -1]]) if (P[key].attached) { const m = P[key].mesh; m.position.y = .5 + k * .15; m.rotation.x = -1.8 + Math.sin(now * 19 + s) * 1.1; m.rotation.z = s * (.5 + Math.sin(now * 13) * .4); }
     if (P.head.attached && n.alive) { const hm = P.head.mesh; hm.rotation.x = -.5 * k + shake; hm.userData.mouth.scale.y = .055; }
     n.g.rotation.z = shake * (1 + k * 2);
@@ -2806,7 +2895,7 @@ function buildSigns() {
     woodBoard(g, w, h);
     g.fillStyle = '#ffb347'; g.font = '800 54px Rubik, sans-serif'; g.fillText('HOW TO RIP', 48, 90);
     g.fillStyle = '#efe6d2'; g.font = '31px Rubik, sans-serif';
-    wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull to rip it in half.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Other players are monkes too. With 2+ players, the purple portal opens: Be the Monster.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• B / Y heals you and brings you back here.\n• Portals: jungle (red), caves (blue), mall (pink, back wall).', 48, 148, w - 96, 49);
+    wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull: up/down tears it at the waist, sideways splits it down the middle.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Other players are monkes too. With 2+ players, the purple portal opens: Be the Monster.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• B / Y heals you and brings you back here.\n• Portals: jungle (red), caves (blue), mall (pink, back wall).', 48, 148, w - 96, 49);
   });
   statSign = sign(1024, 560, 3.6, new V3(6.98, 2.4, 1.2), -Math.PI / 2, (g, w, h) => {
     woodBoard(g, w, h);
