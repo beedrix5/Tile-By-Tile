@@ -1,4 +1,4 @@
-// Rip Monke online play outside claude.ai: a small room on PeerJS (WebRTC).
+// Rot online play outside claude.ai: a small room on PeerJS (WebRTC).
 // The first monke in a room becomes the hub; everyone else connects to it, and
 // the hub relays presence and events. If the hub leaves, the others race to
 // take over. Exposes the same calls the game uses from the claude.ai room.

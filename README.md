@@ -1,4 +1,4 @@
-# Rip Monke
+# Rot
 
 A legless monke gore game for VR (WebXR). You move by pushing the floor with your arms, and you rip other monkes apart.
 
@@ -39,6 +39,6 @@ bubblewrap build
 3. Install the APK in one of two ways:
    - With adb: `adb install -r app-release-signed.apk`
    - With SideQuest: drag the APK onto it.
-4. In the headset, open **Library → Unknown Sources** and start Rip Monke.
+4. In the headset, open **Library → Unknown Sources** and start Rot (it may still show as Rip Monke until you rebuild the APK).
 
 The APK loads the game from the GitHub Pages address. Push a change to the branch and the app updates on its next launch, with no rebuild.
