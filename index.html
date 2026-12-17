@@ -119,13 +119,13 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
-renderer.xr.setFramebufferScaleFactor(1.2);
+renderer.xr.setFramebufferScaleFactor(1.0); // Quest 2 runs much smoother at its native resolution
 const MAXANI = renderer.capabilities.getMaxAnisotropy();
 const scene = new THREE.Scene();
 const FOG = 0x0e1a17;
 scene.background = new THREE.Color(FOG);
 scene.fog = new THREE.FogExp2(FOG, .05);
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.06, 300);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.06, 70); // fog hides everything past ~50m, so don't draw it
 const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
 camera.position.set(0, 1.15, 0);
 scene.add(new THREE.HemisphereLight(0x6d88b0, 0x2a1e12, .8));
@@ -230,7 +230,20 @@ function mergeGeos(list) {
   m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('uv', new THREE.BufferAttribute(U, 2));
   m.computeBoundingSphere(); return m;
 }
-function flushStatics() { for (const [m, list] of statics) scene.add(new THREE.Mesh(mergeGeos(list), m)); statics.clear(); }
+// merged in 30m chunks, so the headset skips drawing the zones and corners you can't see
+function flushStatics() {
+  const _c = new V3();
+  for (const [m, list] of statics) {
+    const cells = new Map();
+    for (const g of list) {
+      if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getCenter(_c);
+      const k = Math.floor(_c.x / 30) + ',' + Math.floor(_c.z / 30);
+      if (!cells.has(k)) cells.set(k, []); cells.get(k).push(g);
+    }
+    for (const l of cells.values()) scene.add(new THREE.Mesh(mergeGeos(l), m));
+  }
+  statics.clear();
+}
 const BOXG = new THREE.BoxGeometry(1, 1, 1);
 
 // ---------- colliders ----------
@@ -277,7 +290,7 @@ function groundAt(x, z, yMax) { let g = -50; for (const b of boxes) if (x > b.mi
 
 // ---------- blood ----------
 let gameT = 0; // game clock that exists from the start, for timestamps made while the world is built
-const MAXP = 3200, pp = new Float32Array(MAXP * 3), pv = new Float32Array(MAXP * 3), pl = new Float32Array(MAXP), ps = new Float32Array(MAXP);
+const MAXP = 1800, pp = new Float32Array(MAXP * 3), pv = new Float32Array(MAXP * 3), pl = new Float32Array(MAXP), ps = new Float32Array(MAXP);
 let pi = 0;
 const dropM = new THREE.MeshPhongMaterial({ color: 0x6a040c, specular: 0x441414, shininess: 70 });
 const pMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), dropM, MAXP);
@@ -402,7 +415,7 @@ function makeRope(kind, a, b, n, opt = {}) {
   for (let i = 0; i < n; i++) r.cols.push(new THREE.Color(K.c[i % 2]).multiplyScalar(R(.85, 1.1)));
   if (K.cyl) r.cylCol = new THREE.Color(K.cyl);
   ropes.push(r);
-  if (ropes.length > 70) { let i = ropes.findIndex(x => !x.pins.some(Boolean)); if (i < 0) i = 0; ropes.splice(i, 1); }
+  if (ropes.length > 40) { let i = ropes.findIndex(x => !x.pins.some(Boolean)); if (i < 0) i = 0; ropes.splice(i, 1); }
   return r;
 }
 // a bundle of cheesy strands between two pinned points
@@ -1001,9 +1014,19 @@ async function loadNature() {
       g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bin, pr.n, pr.v * 3), 3, true));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bin, pr.u, pr.v * 2), 2));
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, pr.x, pr.i), 1));
-      const im = new THREE.InstancedMesh(g, M[pr.mat] || stoneM, list.length);
-      list.forEach((p, i) => { q.setFromAxisAngle(YAX, p.ry); mtx.compose(new V3(p.x, 0, p.z), q, new V3(p.s, p.s, p.s)); im.setMatrixAt(i, mtx); });
-      im.frustumCulled = false; scene.add(im);
+      // trees are split into 25m chunks, each with a bounding sphere around its trees, so chunks out of view (or in another zone) aren't drawn
+      g.computeBoundingSphere(); const r0 = g.boundingSphere.radius + g.boundingSphere.center.length();
+      const chunks = new Map();
+      for (const p of list) { const k = Math.floor(p.x / 25) + ',' + Math.floor(p.z / 25); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(p); }
+      for (const cl of chunks.values()) {
+        const cg = new THREE.BufferGeometry(); for (const k in g.attributes) cg.setAttribute(k, g.attributes[k]); cg.setIndex(g.index);
+        const c = new V3(); for (const p of cl) c.x += p.x / cl.length, c.z += p.z / cl.length;
+        let rad = 0; for (const p of cl) rad = Math.max(rad, Math.hypot(p.x - c.x, p.z - c.z) + r0 * p.s);
+        c.y = r0 * .5; cg.boundingSphere = new THREE.Sphere(c, rad + r0);
+        const im = new THREE.InstancedMesh(cg, M[pr.mat] || stoneM, cl.length);
+        cl.forEach((p, i) => { q.setFromAxisAngle(YAX, p.ry); mtx.compose(new V3(p.x, 0, p.z), q, new V3(p.s, p.s, p.s)); im.setMatrixAt(i, mtx); });
+        im.frustumCulled = true; scene.add(im); // three.js turns culling off for instanced meshes by default
+      }
     }
   }
 }
@@ -1162,18 +1185,19 @@ portal(MX, 19.5, 'LOBBY', '#ffb020');
 // impaled heads by the lobby portal — a warning
 flushStatics();
 // grass tufts (one draw call)
+const zoneOnly = []; // things only drawn while you're in their zone
 {
   const n = 2200, im = new THREE.InstancedMesh(new THREE.ConeGeometry(.035, .32, 3), lam(0x2f4a1f), n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < n; i++) { const s = R(.6, 1.6); e.set(R(-.4, .4), R(0, 6), R(-.4, .4)); q.setFromEuler(e); const gx = AX + R(-31, 31), gz = R(-31, 31); m.compose(new V3(gx, .14 * s, gz), q, inPond(gx, gz, .15) ? new V3(0, 0, 0) : new V3(s, s, s)); im.setMatrixAt(i, m); }
-  scene.add(im);
+  im.userData.zone = 'jungle'; zoneOnly.push(im); scene.add(im);
 }
 // fireflies
 const FF = 90, ffGeo = new THREE.BufferGeometry(), ffPos = new Float32Array(FF * 3), ffBase = [];
 for (let i = 0; i < FF; i++) ffBase.push([AX + R(-28, 28), R(.4, 3.5), R(-28, 28), R(0, 10)]);
 ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
 const fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({ color: 0xd8ff6a, size: .06, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-fireflies.frustumCulled = false; scene.add(fireflies);
+fireflies.frustumCulled = false; fireflies.userData.zone = 'jungle'; zoneOnly.push(fireflies); scene.add(fireflies);
 function updateFireflies() {
   for (let i = 0; i < FF; i++) { const b = ffBase[i], t = now * .4 + b[3]; ffPos[i * 3] = b[0] + Math.sin(t) * .8; ffPos[i * 3 + 1] = b[1] + Math.sin(t * 1.7) * .3; ffPos[i * 3 + 2] = b[2] + Math.cos(t * .8) * .8; }
   ffGeo.attributes.position.needsUpdate = true;
@@ -1183,14 +1207,14 @@ function updateFireflies() {
 {
   const skyTex = canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#02040a'); gr.addColorStop(.42, '#0b1626'); gr.addColorStop(.5, '#0e1a17'); gr.addColorStop(1, '#0e1a17'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.generateMipmaps = false; skyTex.minFilter = THREE.LinearFilter;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 16), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(30, 24, 16), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
   sky.renderOrder = -1; scene.add(sky); rig.userData.sky = sky;
-  const sp = []; for (let i = 0; i < 500; i++) { const v = new V3(R(-1, 1), R(.15, 1), R(-1, 1)).normalize().multiplyScalar(190); sp.push(v.x, v.y, v.z); }
+  const sp = []; for (let i = 0; i < 500; i++) { const v = new V3(R(-1, 1), R(.15, 1), R(-1, 1)).normalize().multiplyScalar(28.5); sp.push(v.x, v.y, v.z); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  sky.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 1.1, fog: false, toneMapped: false, depthWrite: false })));
+  sky.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xcfd8ff, size: .17, fog: false, toneMapped: false, depthWrite: false })));
   const moonTex = canvasTex(256, 256, (g, w, h) => { blot(g, 128, 128, 128, 'rgba(190,210,255,.35)'); g.fillStyle = '#e8ecff'; g.beginPath(); g.arc(128, 128, 34, 0, 7); g.fill(); g.fillStyle = 'rgba(150,160,190,.5)'; g.beginPath(); g.arc(118, 120, 8, 0, 7); g.arc(140, 140, 5, 0, 7); g.fill(); });
-  const mn = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
-  mn.position.set(60, 90, -150); mn.lookAt(0, 0, 0); mn.renderOrder = -1; sky.add(mn);
+  const mn = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, fog: false, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+  mn.position.set(9, 13.5, -22.5); mn.lookAt(0, 0, 0); mn.renderOrder = -1; sky.add(mn);
 }
 
 // ---------- monkes ----------
@@ -1569,7 +1593,7 @@ function removeNPC(n) { n.removed = true; n.alive = false; scene.remove(n.g); co
 function addDebris(obj, vel, r) {
   const d = { obj, vel: vel.clone(), ang: new V3(R(-7, 7), R(-7, 7), R(-7, 7)), r, held: null, rest: false, drip: 4, qRel: new THREE.Quaternion(), born: gameT };
   debris.push(d);
-  if (debris.length > 170) { const i = debris.findIndex(x => !x.held && !x.keep); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
+  if (debris.length > 110) { const i = debris.findIndex(x => !x.held && !x.keep); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
   return d;
 }
 const zoneKey = x => x > 150 ? 'caves' : x > 50 ? 'jungle' : x < -150 ? 'mall' : x < -50 ? 'pit' : 'lobby';
@@ -2461,9 +2485,26 @@ function updateFlicker() {
   for (const f of flickers) { const k = .8 + Math.sin(now * 13 + f.ph) * .08 + Math.sin(now * 31 + f.ph * 2) * .06 + (Math.random() - .5) * .08; f.L.intensity = f.base * k; f.flame.scale.set(1, k * 1.1, 1); }
 }
 
+// ---------- performance: only the lights of the zone you're in are real ----------
+// every lit surface pays for every light in the scene, so the world's ~22 lamps share a few real lights
+let lightPool = null, zoneLightSrc = [];
+function updateZoneLights() {
+  if (!lightPool) {
+    scene.traverse(o => { if (o.isPointLight) zoneLightSrc.push(o); });
+    for (const L of zoneLightSrc) { L.userData.zone = zoneKey(L.position.x); L.parent.remove(L); }
+    const per = {}; for (const L of zoneLightSrc) per[L.userData.zone] = (per[L.userData.zone] || 0) + 1;
+    lightPool = []; for (let i = 0; i < Math.max(1, ...Object.values(per)); i++) { const P = new THREE.PointLight(0, 0, 1); P.position.set(0, -500, 0); scene.add(P); lightPool.push(P); }
+    lightPool.zone = null;
+  }
+  const z = zoneKey(HEAD.x);
+  if (z !== lightPool.zone) { lightPool.zone = z; for (const o of zoneOnly) o.visible = o.userData.zone === z;
+    camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zone === z); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
+  for (const P of lightPool) { const L = P.userData.src; if (!L) continue; P.position.copy(L.position); P.color.copy(L.color); P.intensity = L.intensity; P.distance = L.distance; P.decay = L.decay; }
+}
 let menuYaw = 0;
 function loop() {
   const dt = Math.min(clock.getDelta(), 1 / 30); now += dt; gameT = now;
+  updateZoneLights();
   if (mode === 'vr') { readVRInput(); vrLocomotion(dt); }
   else if (mode === 'desk') deskMove(dt);
   else { menuYaw += dt * .08; rig.rotation.y = menuYaw; camera.rotation.set(-.05, 0, 0); camera.position.set(0, 1.4, 0); rig.position.set(0, 0, 1); rig.updateMatrixWorld(true); }
@@ -3512,7 +3553,7 @@ async function startVR2(auto) {
     if (!ok) { if (auto) return; msg.textContent = 'No VR headset found. On a Quest, open this page in the Meta Quest Browser.'; return; }
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
     await renderer.xr.setSession(session);
-    try { renderer.xr.setFoveation(.2); } catch (e) { }
+    try { renderer.xr.setFoveation(1); } catch (e) { } // render the edges of the view at lower resolution
     mode = 'vr'; gameOn = true; $('#ui').classList.add('hide');
     camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
     heal(true); teleport(LOBBY_SPAWN, 0); rig.position.y = 0;
