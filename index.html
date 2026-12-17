@@ -71,7 +71,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
           <li>Maps: the red portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall.</li>
-          <li>Mining: in the caves, grab the pickaxe off the table by the entrance and swing it at silver and gold rocks. Sell the ore at the ore machine and buy better pickaxes and bigger bags there.</li>
+          <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
           <li>Multiplayer: anyone else who has this page open on claude.ai shows up as a monke. Punch their head to knock it off, or grab their head or hand and pull to rip it off.</li>
         </ul>
@@ -82,7 +82,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Mouse to look, WASD to move, Space to jump.</li>
           <li>Left click: right hand. Right click: left hand. Click an arm or head to rip it, click a body to carry it, click empty air to punch.</li>
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
-          <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore.</li>
+          <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
@@ -1743,7 +1743,7 @@ function respawn() {
 const tmpC = new V3();
 function tryGrab(h, desk) {
   const o = other(h);
-  if (desk && o.held && o.held.type === 'debris' && o.held.d.pick) { deskSwing(o); return; }
+  if (desk && o.held && o.held.type === 'debris' && o.held.d.pick && !atLocker()) { deskSwing(o); return; }
   if (!desk) {
     if (self.head && h.pos.distanceTo(HEAD) < .25 * self.S) { h.held = { type: 'selfHead', start: h.pos.distanceTo(HEAD) }; buzz(h, .4, 40); return; }
     if (o.intact && !o.grip && !o.touching && distToSeg(h.pos, shoulder(o, new V3()), o.pos) < .1 * self.S) { h.held = { type: 'selfArm', o, start: h.pos.distanceTo(o.pos) }; buzz(h, .4, 40); return; }
@@ -1798,6 +1798,7 @@ function releaseHeld(h, quiet) {
   if (H.type === 'debris') {
     const d = H.d; d.held = null; d.rest = false;
     if (d.pick && nearLocker(h.pos)) { storePick(quiet); return; }
+    if ((d.bag || d.ore) && releaseMineItem(h, d, quiet)) return;
     d.vel.copy(mode === 'desk' && !quiet ? fwd.multiplyScalar(9).add(new V3(0, 1.2, 0)) : h.vel.clone().multiplyScalar(quiet ? 0 : 1.35));
     d.thrown = !quiet; d.flyT = 0;
     d.ang.set(R(-9, 9), R(-9, 9), R(-9, 9));
@@ -1885,6 +1886,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyQ') questSummary();
   if (e.code === 'KeyE') { const h = hands.left.intact ? hands.left : hands.right; if (h.intact && !(h.wipeT > 0)) { h.wipeT = .9; h.wipePt = null; } }
+  if (e.code === 'KeyF') deskBagKey(e.shiftKey);
   if (e.code === 'KeyM') { musicOn = !musicOn; showMsg(musicOn ? 'Music on' : 'Music off', 1.5); }
   if (e.code === 'KeyH' && self.head && hands.right.intact) { releaseHeld(hands.right, true); ripOwnHead(hands.right); }
   if (e.code === 'KeyJ' && hands.left.intact && hands.right.intact) { releaseHeld(hands.right, true); ripOwnArm(hands.left, hands.right); }
@@ -2965,16 +2967,20 @@ const PICKS = [
   { id: 'crystal', name: 'Crystal Pick', price: 900, power: 5, c: 0x3ae0ff, glow: true },
 ];
 const BAGS = [
-  { id: 'pockets', name: 'Pockets', price: 0, cap: 5 },
-  { id: 'pouch', name: 'Pouch', price: 40, cap: 15 },
-  { id: 'sack', name: 'Ore Sack', price: 150, cap: 40 },
-  { id: 'backpack', name: 'Big Backpack', price: 450, cap: 100 },
+  { id: 'pockets', name: 'Small Pouch', price: 0, cap: 5, c: 0x9a7a4c, s: .15 },
+  { id: 'pouch', name: 'Pouch', price: 40, cap: 15, c: 0x6a4426, s: .19 },
+  { id: 'sack', name: 'Ore Sack', price: 150, cap: 40, c: 0xb0a070, s: .24 },
+  { id: 'backpack', name: 'Big Backpack', price: 450, cap: 100, c: 0x2c4c70, s: .28 },
 ];
-let mine = { ore: { silver: 0, gold: 0 }, picks: ['rusty'], pick: 'rusty', bags: ['pockets'], mined: 0 };
+let mine = { ore: { silver: 0, gold: 0 }, picks: ['rusty'], pick: 'rusty', bags: ['pockets'], mined: 0, bag: '', worn: false };
 try { const s = JSON.parse(localStorage.getItem('ripmonke.mine') || 'null'); if (s && s.ore) mine = Object.assign(mine, s); } catch (e) { }
+mine.stored = mine.stored || { silver: 0, gold: 0 };
+// ore is now carried in a real bag: older saves had it in an invisible pouch, so it goes to the locker
+if (!mine.bag && (mine.ore.silver || mine.ore.gold)) { mine.stored.silver += mine.ore.silver; mine.stored.gold += mine.ore.gold; mine.ore = { silver: 0, gold: 0 }; }
 const saveMine = () => { try { localStorage.setItem('ripmonke.mine', JSON.stringify(mine)); } catch (e) { } };
 const curPick = () => PICKS.find(p => p.id === mine.pick) || PICKS[0];
-const bagCap = () => Math.max(...BAGS.filter(b => mine.bags.includes(b.id)).map(b => b.cap));
+const curBag = () => BAGS.find(b => b.id === mine.bag);
+const bagCap = () => curBag() ? curBag().cap : 0;
 const bagUsed = () => mine.ore.silver + mine.ore.gold;
 const inCaves = () => mode !== 'menu' && zoneKey(HEAD.x) === 'caves';
 
@@ -3038,6 +3044,7 @@ function pickGrabScore(d, score) {
   for (const t of PICK_TIPS) { d.obj.localToWorld(_pk.copy(t)); best = Math.min(best, score(_pk, .1)); }
   return best - .03;
 }
+const atLocker = () => inCaves() && Math.hypot(HEAD.x - LOCKER.x, HEAD.z - LOCKER.z) < 2.8; // desktop clicks grab here instead of swinging
 const nearLocker = p => Math.abs(p.x - LOCKER.x) < 1.6 && p.z > LOCK_FZ - 1.3 && p.y < 2.6;
 
 // ---- the ore machine, by the cave entrance
@@ -3073,12 +3080,17 @@ function buildLocker() {
   addBox(L.x, 0, L.z, 2.3, .85, .9, body, false, 1);                        // lower cabinet with the buttons
   addBox(L.x, .85, L.z, 2.3, .05, .9, trim, false, 1);
   addBox(L.x, .9, L.z + .24, 2.2, 1.35, .02, back, true, 1);               // dark wall behind the hooks
-  sign(512, 110, 1.2, new V3(L.x, 2.12, L.z - .46), Math.PI, (g, w, h) => { g.fillStyle = '#10201a'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fe8c0'; g.font = '800 70px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('STORAGE', w / 2, 80); });
+  sign(512, 110, 1.2, new V3(L.x, 2.62, L.z - .2), Math.PI, (g, w, h) => { g.fillStyle = '#10201a'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fe8c0'; g.font = '800 70px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('STORAGE', w / 2, 80); });
   PICKS.forEach((p, i) => {
-    const x = L.x - (-.78 + i * .52), pos = new V3(x, 1.35, L.z + .05);
-    addBox(x, 1.58, L.z + .17, .05, .05, .14, trim, true, 1);                // hook
-    const show = makePickMesh(p); show.position.set(x, 1.0, L.z + .12); scene.add(show);
+    const x = L.x - (-.78 + i * .52), pos = new V3(x, 1.85, L.z + .05);
+    addBox(x, 2.1, L.z + .17, .05, .05, .14, trim, true, 1);                // hook
+    const show = makePickMesh(p); show.position.set(x, 1.52, L.z + .12); scene.add(show);
     lockerSlots.push({ kind: 'slot', it: p, pos, show });
+  });
+  BAGS.forEach((b, i) => {                                                   // bags sit on the shelf
+    const x = L.x - (-.78 + i * .52), pos = new V3(x, .9 + b.s, L.z + .02);
+    const show = makeBagMesh(b); show.position.copy(pos); show.rotation.y = Math.PI; scene.add(show);
+    lockerSlots.push({ kind: 'bagslot', it: b, pos, show });
   });
   lockerScreen = sign(512, 200, .95, new V3(L.x + .55, .5, L.z - .456), Math.PI, drawLockerScreen);
   for (const [k, x] of [['store', .3], ['take', .85]]) {
@@ -3107,6 +3119,12 @@ function useLocker(b, h) {
     if (h.held) return;
     takePick(b.it.id, h); return;
   }
+  if (b.kind === 'bagslot') {
+    if (!mine.bags.includes(b.it.id)) { showMsg(`You don't own the ${b.it.name} yet. Buy it at the ore machine.`, 3); return; }
+    if (h.held) return;
+    takeBag(b.it.id, h); return;
+  }
+  if (!mine.bag) { showMsg('Take a bag off the bottom shelf first.', 2.5); return; }
   if (b.kind === 'store') {
     const n = bagUsed(); if (!n) { showMsg('Your bag is empty. Nothing to store.', 2.5); return; }
     st.silver += mine.ore.silver; st.gold += mine.ore.gold; mine.ore.silver = mine.ore.gold = 0;
@@ -3126,10 +3144,10 @@ function drawMineScreen(g, w, h) {
   g.font = '700 44px Rubik, sans-serif'; g.textAlign = 'left';
   g.fillStyle = '#e8ecf4'; g.fillText(`Silver: ${mine.ore.silver}   (${ORES.silver.price} coins each)`, 50, 160);
   g.fillStyle = '#ffd25a'; g.fillText(`Gold: ${mine.ore.gold}   (${ORES.gold.price} coins each)`, 50, 222);
-  g.fillStyle = '#efe6d2'; g.fillText(`Bag: ${bagUsed()} / ${bagCap()}`, 50, 284);
+  g.fillStyle = '#efe6d2'; g.fillText(mine.bag ? `${curBag().name}: ${bagUsed()} / ${bagCap()}` : 'No bag', 50, 284);
   g.textAlign = 'right'; g.fillStyle = '#ffd23f'; g.fillText(`${shop.coins} coins`, w - 50, 284);
   g.fillStyle = '#9fd8b0'; g.font = '600 30px Rubik, sans-serif'; g.textAlign = 'left';
-  wrapText(g, `Take a pickaxe from the STORAGE locker on the other side of the portal and swing it at the silver and gold rocks. Gold needs an Iron Pick or better. Grab a button below to buy or sell.`, 50, 352, w - 100, 40);
+  wrapText(g, `Take a pickaxe and a bag from the STORAGE locker past the portal. Broken rocks drop ore: put it in your bag yourself. Gold needs an Iron Pick or better. Grab a button below to buy, or to sell the ore in your bag.`, 50, 352, w - 100, 40);
 }
 function mineBtnState(b) {
   if (b.kind === 'sell') return 'sell';
@@ -3146,26 +3164,28 @@ function drawMineButton(b) {
     g.fillText(b.it.name.toUpperCase(), w / 2, 84);
     g.font = '700 36px Rubik, sans-serif'; g.fillStyle = g.strokeStyle;
     const extra = b.kind === 'pick' ? `power ${b.it.power}` : `holds ${b.it.cap}`;
-    g.fillText(st === 'buy' ? `${b.it.price} coins · ${extra}` : b.kind === 'pick' ? `OWNED · in the locker` : `OWNED · ${extra}`, w / 2, 150);
+    g.fillText(st === 'buy' ? `${b.it.price} coins · ${extra}` : `OWNED · in the locker`, w / 2, 150);
   };
 }
 function redrawMine() {
   mineScreen && mineScreen.redraw(); for (const b of mineButtons) b.sign.redraw();
   lockerScreen && lockerScreen.redraw();
-  for (const sl of lockerSlots) sl.show.visible = mine.picks.includes(sl.it.id) && mine.out !== sl.it.id;
+  for (const sl of lockerSlots) sl.show.visible = sl.kind === 'slot' ? mine.picks.includes(sl.it.id) && mine.out !== sl.it.id : mine.bags.includes(sl.it.id) && mine.bag !== sl.it.id;
 }
 function mineGrabCandidates(score, take) {
+  if (mine.worn && mode !== 'desk') { backPoint(_bk2); take(score(_bk2, .2 * self.S), { mine: { kind: 'worn' }, c: _bk2.clone() }); } // reach over your shoulder for your bag
   if (!inCaves()) return;
   for (const b of mineButtons) take(score(b.pos, .2), { mine: b, c: b.pos.clone() });
   for (const b of lockerButtons) take(score(b.pos, .16), { mine: b, c: b.pos.clone() });
   for (const sl of lockerSlots) if (sl.show.visible) take(score(sl.pos, .3), { mine: sl, c: sl.pos.clone() });
 }
 function useMineButton(b, h) {
-  if (b.kind === 'slot' || b.kind === 'store' || b.kind === 'take') { useLocker(b, h); return; }
+  if (b.kind === 'worn') { holdBag(h); buzz(h, .6, 60); showMsg('Bag off your back. Reach over your shoulder and let go to put it back on.', 2.5); return; }
+  if (b.kind === 'slot' || b.kind === 'bagslot' || b.kind === 'store' || b.kind === 'take') { useLocker(b, h); return; }
   const st = mineBtnState(b);
   buzz(h, .7, 80); sfx('crunch', .5, b.pos, 1.8);
   if (st === 'sell') {
-    const n = bagUsed(); if (!n) { showMsg('Your bag is empty. Mine some silver and gold first.', 3); return; }
+    const n = bagUsed(); if (!n) { showMsg(mine.bag ? 'Your bag is empty. Mine some silver and gold and put it in your bag.' : 'Put on a bag with ore in it first. Bags are on the bottom shelf of the STORAGE locker.', 3.5); return; }
     const coins = mine.ore.silver * ORES.silver.price + mine.ore.gold * ORES.gold.price;
     mine.ore.silver = mine.ore.gold = 0; saveMine(); addCoins(coins, true);
     showMsg(`Sold ${n} ore for ${coins} coins. You have ${shop.coins}.`, 3);
@@ -3174,7 +3194,7 @@ function useMineButton(b, h) {
     if (shop.coins < it.price) { showMsg(`The ${it.name} costs ${it.price} coins. You have ${shop.coins}. Sell ore or rip monkes for more.`, 3.5); return; }
     shop.coins -= it.price; saveShop(); addCoins(0, true);
     if (b.kind === 'pick') { mine.picks.push(it.id); showMsg(`You bought the ${it.name}! It's hanging in the STORAGE locker by the portal.`, 3.5); }
-    else { mine.bags.push(it.id); showMsg(`You bought the ${it.name}. Your bag now holds ${bagCap()} ore.`, 3); }
+    else { mine.bags.push(it.id); showMsg(`You bought the ${it.name} (holds ${it.cap} ore)! It's on the bottom shelf of the STORAGE locker.`, 3.5); }
     saveMine();
   } else if (b.kind === 'pick' && st === 'owned') { showMsg(`Your ${b.it.name} is in the STORAGE locker by the portal.`, 2.5); }
   else showMsg(b.kind === 'pick' ? `You're already using the ${b.it.name}.` : `You already have the ${b.it.name}.`, 2);
@@ -3201,15 +3221,133 @@ function hitNode(n, h, p) {
   n.hp -= pk.power; oreChips(n, p, dir, 3);
   sfx('crunch', .7, p, R(1.6, 2.1)); if (h) buzz(h, .9, 70);
   if (n.hp > 0) return;
-  // the rock breaks: ore goes in the bag
+  // the rock breaks: ore chunks fall out, and you put them in your bag yourself
   const got = n.type === 'gold' ? (Math.random() < .3 ? 2 : 1) : (Math.random() < .35 ? 3 : 2);
-  const space = Math.max(0, bagCap() - bagUsed()), keep = Math.min(got, space);
-  mine.ore[n.type] += keep; mine.mined += keep; saveMine(); redrawMine();
-  if (keep) quest('ores', keep);
+  mine.mined += got; saveMine(); quest('ores', got);
+  for (let i = 0; i < got; i++) dropOre(n.type, n.pos.clone().add(new V3(R(-.15, .15), .35, R(-.15, .15))), dir);
   oreChips(n, n.pos, dir, 8); sfx('crunch', 1, n.pos, 1.2);
   n.g.visible = false; n.respawnT = R(40, 70);
-  showMsg(keep < got ? (keep ? `+${keep} ${ORES[n.type].name.toUpperCase()}. Bag full (${bagUsed()}/${bagCap()}): sell at the ore machine or buy a bigger bag.` : `Bag full (${bagUsed()}/${bagCap()})! Sell at the ore machine or buy a bigger bag.`)
-    : `+${keep} ${ORES[n.type].name.toUpperCase()} · bag ${bagUsed()}/${bagCap()}`, 2.4);
+  const how = mode === 'desk' ? 'press F to put it in your bag' : 'grab it and drop it over your shoulder into your bag';
+  showMsg(`${got} ${ORES[n.type].name.toLowerCase()} ore fell out! ` + (mine.worn ? how[0].toUpperCase() + how.slice(1) + '.' : 'Put on a bag from the STORAGE locker to carry it.'), 3);
+}
+// ---- ore chunks and bags are real things you carry
+function killDebris(d) { if (d.held) d.held.held = null; d.held = null; scene.remove(d.obj); const i = debris.indexOf(d); if (i >= 0) debris.splice(i, 1); }
+function dropOre(type, p, dir) {
+  const g = new THREE.Group(), m = new THREE.Mesh(ICO, ORES[type].m); m.scale.setScalar(.055); g.add(m);
+  const r2 = new THREE.Mesh(DOD, oreRockM); r2.scale.setScalar(.036); r2.position.set(.03, -.02, .015); g.add(r2);
+  g.position.copy(p); scene.add(g);
+  const d = addDebris(g, new V3(R(-1.2, 1.2), R(2, 3.2), R(-1.2, 1.2)).addScaledVector(dir, -1), .06);
+  d.drip = 0; d.keep = true; d.ore = type; d.life = 180;
+  return d;
+}
+function makeBagMesh(b) {
+  const g = new THREE.Group(), s = b.s, cloth = lam(b.c, null, { flatShading: true }), strap = lam(0x2a1a0e);
+  if (b.id === 'backpack') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(s * 1.5, s * 1.8, s * .9), cloth); g.add(body);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(s * 1.54, s * .5, s * .95), lam(new THREE.Color(b.c).multiplyScalar(.7).getHex())); flap.position.y = s * .7; g.add(flap);
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(s * 1, s * .6, s * .2), cloth); pocket.position.set(0, -s * .35, -s * .52); g.add(pocket);
+    for (const k of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(s * .18, s * 1.7, s * .08), strap); st.position.set(k * s * .45, 0, s * .5); g.add(st); }
+  } else {
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), cloth); body.scale.set(s * .95, s, s * .8); g.add(body);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(s * .32, s * .5, s * .45, 7), cloth); neck.position.y = s * .95; g.add(neck);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(s * .36, s * .06, 4, 10), strap); tie.rotation.x = Math.PI / 2; tie.position.y = s * .9; g.add(tie);
+    const st = new THREE.Mesh(new THREE.TorusGeometry(s * .7, s * .05, 4, 12, Math.PI), strap); st.position.set(0, s * .1, s * .6); st.rotation.z = Math.PI / 2; st.rotation.y = Math.PI / 2; g.add(st);
+  }
+  return g;
+}
+let bagD = null, wornBag = null;
+const _bk = new V3(), _bk2 = new V3(), _bf = new V3(), _br = new V3();
+// a spot behind your shoulders where a worn bag sits
+function backPoint(out) {
+  camera.getWorldDirection(_bf); _bf.y = 0; if (_bf.lengthSq() < 1e-4) _bf.set(0, 0, -1); _bf.normalize();
+  return out.copy(HEAD).addScaledVector(_bf, -.22 * self.S).setY(HEAD.y - .36 * self.S);
+}
+function nearBack(p) {
+  if (p.distanceTo(backPoint(_bk)) < .32 * self.S) return true;
+  _br.copy(p).sub(HEAD); return _br.length() < .55 * self.S && _br.dot(_bf) < -.03; // reached over your shoulder
+}
+// the bag that's out goes back on the shelf; the ore in it goes in the locker
+function stashBag(quiet) {
+  if (!mine.bag) return;
+  if (bagD) { killDebris(bagD); bagD = null; }
+  if (wornBag) { scene.remove(wornBag); wornBag = null; }
+  const n = bagUsed(), nm = curBag() ? curBag().name : 'bag';
+  mine.stored.silver += mine.ore.silver; mine.stored.gold += mine.ore.gold; mine.ore = { silver: 0, gold: 0 };
+  mine.bag = ''; mine.worn = false; saveMine(); redrawMine();
+  if (!quiet) { showMsg(`${nm} put back in the locker` + (n ? `. Its ${n} ore is in the locker too.` : '.'), 3); sfx('slime', .4, LOCKER, 1.4); }
+}
+// the bag that's out, as a thing in your hand
+function holdBag(h) {
+  if (wornBag) { scene.remove(wornBag); wornBag = null; }
+  if (bagD) killDebris(bagD);
+  mine.worn = false;
+  const g = new THREE.Group(); g.add(makeBagMesh(curBag())); g.position.copy(h.pos); scene.add(g);
+  const d = addDebris(g, new V3(), curBag().s); d.keep = true; d.bag = true; d.drip = 0; d.rest = false;
+  d.held = h; h.held = { type: 'debris', d }; d.qRel.identity(); g.quaternion.copy(h.quat);
+  bagD = d; saveMine(); redrawMine();
+}
+function takeBag(id, h) {
+  const had = mine.bag && bagUsed(); stashBag(true);
+  mine.bag = id; mine.ore = { silver: 0, gold: 0 }; holdBag(h);
+  const b = curBag();
+  showMsg(`Got the ${b.name} (holds ${b.cap}). ` + (mode === 'desk' ? 'Press F to put it on your back.' : 'Reach over your shoulder and let go to put it on your back.') + (had ? ' Your other bag and its ore went in the locker.' : ''), 4);
+}
+function putOnBack() {
+  if (bagD) { killDebris(bagD); bagD = null; }
+  if (wornBag) scene.remove(wornBag);
+  mine.worn = true; saveMine();
+  wornBag = makeBagMesh(curBag()); scene.add(wornBag); placeWornBag();
+}
+function wearBag(h) {
+  putOnBack(); sfx('slime', .5, HEAD, 1.3); if (h) buzz(h, .6, 60);
+  showMsg(`${curBag().name} on your back · ${bagUsed()}/${bagCap()}. ` + (mode === 'desk' ? 'Walk up to ore and press F to put it in.' : 'Grab ore and let go of it over your shoulder to put it in.'), 3.5);
+}
+function placeWornBag() {
+  if (!wornBag) return;
+  backPoint(wornBag.position); wornBag.rotation.set(0, Math.atan2(_bf.x, _bf.z), 0); wornBag.scale.setScalar(self.S || 1);
+}
+// one ore chunk into the bag; false when there's no bag or it's full
+function putOre(d, quiet, h) {
+  if (!mine.bag) { if (!quiet) showMsg('You need a bag. Bags are on the bottom shelf of the STORAGE locker.', 3); return false; }
+  if (bagUsed() >= bagCap()) { if (!quiet) showMsg(`Your ${curBag().name} is full (${bagUsed()}/${bagCap()}). Sell at the ore machine, store it in the locker, or buy a bigger bag.`, 3.5); return false; }
+  mine.ore[d.ore]++; killDebris(d); saveMine(); redrawMine();
+  if (!quiet) { sfx('crunch', .45, HEAD, 2.2); if (h) buzz(h, .5, 50); showMsg(`+1 ${ORES[d.ore].name.toLowerCase()} · bag ${bagUsed()}/${bagCap()}`, 1.8); }
+  return true;
+}
+// VR: letting go of a bag or ore. true when it was used up
+function releaseMineItem(h, d, quiet) {
+  if (d.bag) {
+    if (mode !== 'desk' && !quiet && nearBack(h.pos)) { wearBag(h); return true; }
+    if (nearLocker(h.pos)) { stashBag(quiet); return true; }
+  }
+  if (d.ore && !quiet) {
+    const intoBag = (mine.worn && mode !== 'desk' && nearBack(h.pos)) || (bagD && bagD !== d && h.pos.distanceTo(bagD.obj.position) < bagD.r + .18);
+    if (intoBag && putOre(d, false, h)) return true;
+  }
+  return false;
+}
+// desktop: F puts on the bag you hold, or puts ore you hold and ore nearby in it. Shift+F takes it off.
+function deskBagKey(shift) {
+  const hb = HL.find(h => h.held && h.held.type === 'debris' && h.held.d.bag);
+  if (shift) {
+    if (!mine.worn) { showMsg('You are not wearing a bag.', 2); return; }
+    const h = !hands.right.held ? hands.right : !hands.left.held ? hands.left : null;
+    if (!h) { showMsg('Let go of something first.', 2); return; }
+    holdBag(h); showMsg('Bag off your back. Press F to put it back on.', 2.5); return;
+  }
+  if (hb) { hb.held = null; wearBag(hb); return; }
+  if (!mine.worn) {
+    if (bagD && bagD.obj.position.distanceTo(HEAD) < 3) { wearBag(); return; }
+    showMsg(mine.bag ? 'Your bag is too far away. Go pick it up.' : 'You need a bag. Grab one from the bottom shelf of the STORAGE locker by the cave portal.', 3); return;
+  }
+  let n = 0, full = false;
+  for (const h of HL) if (h.held && h.held.type === 'debris' && h.held.d.ore) {
+    const d = h.held.d; if (putOre(d, true)) n++; else { full = true; h.held = null; d.held = null; d.rest = false; d.vel.set(0, 0, 0); }
+  }
+  for (const d of debris.slice()) if (d.ore && !d.held && d.obj.position.distanceTo(HEAD) < 2.7) { if (putOre(d, true)) n++; else { full = true; break; } }
+  if (n) { sfx('crunch', .5, HEAD, 2.2); showMsg(`Put ${n} ore in your bag · ${bagUsed()}/${bagCap()}` + (full ? '. Bag full!' : ''), 2.5); redrawMine(); }
+  else if (full) putOre({ ore: 'silver' }, false);
+  else showMsg('No ore nearby. Break silver and gold rocks with a pickaxe, then stand next to the ore and press F.', 3);
 }
 // a held pickaxe: its head hits rocks, and monkes, when it moves fast
 const _pt = new V3(), _pv = new V3();
@@ -3266,8 +3404,17 @@ function updateMining(dt) {
     const p = pickD.obj.position;
     if (p.y < -3 || zoneKey(p.x) !== 'caves' || !inCaves() || nearLocker(p)) storePick(!inCaves());
   }
+  // a bag left lying around outside the caves, or dropped at the locker, goes back on the shelf
+  if (bagD && !bagD.held) {
+    const p = bagD.obj.position;
+    if (p.y < -3 || zoneKey(p.x) !== 'caves' || !inCaves() || (bagD.rest && nearLocker(p))) stashBag(!inCaves());
+  }
+  placeWornBag();
+  for (const d of debris.slice()) if (d.ore && !d.held) { d.life -= dt; if (d.life <= 0 || d.obj.position.y < -3) killDebris(d); }
 }
-mine.out = ''; buildOreMachine(); flushStatics(); redrawMine();
+mine.out = ''; buildOreMachine(); flushStatics();
+if (mine.bag && curBag() && mine.worn) putOnBack(); else if (mine.bag) stashBag(true);
+redrawMine();
 
 // ---------- lobby signs ----------
 function buildSigns() {
