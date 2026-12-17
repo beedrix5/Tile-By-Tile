@@ -72,6 +72,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
           <li>Maps: the red portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
+          <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
           <li>Multiplayer: anyone else who has this page open on claude.ai shows up as a monke. Punch their head to knock it off, or grab their head or hand and pull to rip it off.</li>
         </ul>
@@ -83,6 +84,7 @@ button:focus-visible{outline:3px solid #ffb347;outline-offset:3px}
           <li>Left click: right hand. Right click: left hand. Click an arm or head to rip it, click a body to carry it, click empty air to punch.</li>
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
+          <li>In water, hold Space to swim up and C to dive.</li>
           <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
@@ -701,6 +703,7 @@ const QUESTS = [
   { k: 'selfHead', t: n => n === 1 ? 'Rip your own head off' : `Rip your own head off ${n} times`, g: [1, 10] },
   { k: 'pvpHeads', t: n => n === 1 ? "Rip another player's head off" : `Rip ${n} players' heads off`, g: [1, 10, 25] },
   { k: 'ores', t: n => `Mine ${n} silver or gold ore`, g: [10, 50, 150] },
+  { k: 'grotto', t: () => 'Swim through the flooded passage to the Drowned Grotto', g: [1] },
   { k: 'monsterKills', t: n => n === 1 ? 'Rip the monster\'s head off in the pit' : `Rip the monster's head off ${n} times`, g: [1, 5] },
 ];
 let qs = { c: {}, lv: {}, seen: [] };
@@ -738,7 +741,7 @@ function drawQuestBoard(g, w, h) {
   g.fillStyle = '#c3141f'; g.font = '84px "Rubik Wet Paint", sans-serif'; g.textAlign = 'left'; g.fillText('QUESTS', 44, 104);
   g.fillStyle = '#efe6d2'; g.font = '600 34px Rubik, sans-serif'; g.textAlign = 'right'; g.fillText(`${done}/${all} done · ${shop.coins} coins`, w - 44, 96); g.textAlign = 'left';
   QUESTS.forEach((q, i) => {
-    const y = 150 + i * 72, fin = qDone(q), goal = qGoal(q), c = Math.min(qs.c[q.k] || 0, goal);
+    const y = 146 + i * 66, fin = qDone(q), goal = qGoal(q), c = Math.min(qs.c[q.k] || 0, goal);
     g.fillStyle = fin ? '#5dff9a' : '#efe6d2'; g.font = '600 29px Rubik, sans-serif';
     const rwI = !(qs.lv[q.k] || 0) && QUEST_ITEM[q.k] ? itemById(QUEST_ITEM[q.k]) : null;
     g.fillText((fin ? '✔ ' : '') + q.t(goal), 44, y);
@@ -889,8 +892,8 @@ function updatePond(dt) {
   pond.tint = Math.max(0, pond.tint - dt * .003);
   waterM.color.copy(WATER_CLEAN).lerp(WATER_BLOOD, pond.tint); waterM.opacity = .8 + pond.tint * .14;
   waterNrm.offset.set(now * .012, now * .008);
-  const headIn = inPond(HEAD.x, HEAD.z) && HEAD.y < WATER_Y;
-  const bodyIn = inPond(HEAD.x, HEAD.z) && HEAD.y < WATER_Y + (mode === 'vr' ? .9 : 1.15);
+  const headIn = inWaterXZ(HEAD.x, HEAD.z) && HEAD.y < WATER_Y;
+  const bodyIn = inWaterXZ(HEAD.x, HEAD.z) && HEAD.y < WATER_Y + (mode === 'vr' ? .9 : 1.15);
   if (headIn !== pond.headIn) { ripple(HEAD.x, HEAD.z, true); sfx('splash', headIn ? .9 : .5, null, headIn ? .8 : 1.1) || splatSound(.4, null, 300); }
   else if (bodyIn && !pond.bodyIn) { ripple(HEAD.x, HEAD.z, true); sfx('splash', .7, null, 1); }
   pond.headIn = headIn; pond.bodyIn = bodyIn;
@@ -899,7 +902,7 @@ function updatePond(dt) {
   let washed = 0;
   // hands wash off as soon as they go in
   for (const h of HL) {
-    const hin = h.intact && inPond(h.pos.x, h.pos.z) && h.pos.y < WATER_Y;
+    const hin = h.intact && inWaterXZ(h.pos.x, h.pos.z) && h.pos.y < WATER_Y;
     if (hin !== !!h.inWater) { h.inWater = hin; ripple(h.pos.x, h.pos.z, false); sfx('splash', .35, h.pos, 1.4); }
     if (hin && h.gore > 0) { const g = Math.min(h.gore, dt * 1.8); h.gore -= g; washed += g; if (Math.random() < .5) ripple(h.pos.x, h.pos.z, false); }
   }
@@ -922,7 +925,7 @@ function updatePond(dt) {
   if (headIn) {
     underM.color.copy(waterM.color); underM.opacity = .45 + pond.tint * .35;
     if (!fogSave.on) { fogSave.on = true; fogSave.c.copy(scene.fog.color); fogSave.d = scene.fog.density; }
-    scene.fog.color.copy(waterM.color).multiplyScalar(.6); scene.fog.density = .9;
+    scene.fog.color.copy(waterM.color).multiplyScalar(.6); scene.fog.density = inCaveWater(HEAD.x, HEAD.z) ? .28 : .9; // clearer in the flooded tunnel so you can see the way
   } else if (fogSave.on) { fogSave.on = false; scene.fog.color.copy(fogSave.c); scene.fog.density = fogSave.d; }
 }
 
@@ -1034,7 +1037,7 @@ loadNature().catch(e => { console.warn('Nature models did not load, using built-
 // torches in the jungle
 lantern(AX - 3, 1.7, 22, false); lantern(AX + 3, 1.7, 22, false); lantern(AX, 1.7, 0, false); lantern(PX + 3.1, 1.7, PZ + 1.2, false);
 // ---------- CAVES at x = 200: a dark cavern of stalagmites, glowing crystals and old bones ----------
-const CX = 200, CAVE_SPAWN = new V3(CX, 0, 11);
+const CX = 200, CAVE_SPAWN = new V3(CX, 0, 11), GROTTO_QUESTS = 4; // quests you need done to swim through to the grotto
 {
   const rockTex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#3d3632'; g.fillRect(0, 0, w, h);
@@ -1044,7 +1047,9 @@ const CX = 200, CAVE_SPAWN = new V3(CX, 0, 11);
     for (let i = 0; i < 10; i++) { g.beginPath(); let x = R(0, w), y = R(0, h); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += R(-24, 24); y += R(-24, 24); g.lineTo(x, y); } g.stroke(); }
   });
   const rockM = lam(0xd0bcaa, rockTex, { flatShading: true }), rockDarkM = lam(0x9a8a7e, rockTex, { flatShading: true });
-  addBox(CX, -1, 0, 30, 1, 30, rockDarkM, false, 3);
+  // the floor, with a hole on the right for the flooded pool (x CX+10.5..14.5, z -9..-5)
+  addBox(CX - 2.25, -1, 0, 25.5, 1, 30, rockDarkM, false, 3);
+  addBox(CX + 12.75, -1, -12, 4.5, 1, 6, rockDarkM, false, 3); addBox(CX + 12.75, -1, 5, 4.5, 1, 20, rockDarkM, false, 3);
   addBox(CX, 0, -14.75, 30, 8, .5, rockM, false, 3); addBox(CX, 0, 14.75, 30, 8, .5, rockM, false, 3);
   addBox(CX - 14.75, 0, 0, .5, 8, 30, rockM, false, 3); addBox(CX + 14.75, 0, 0, .5, 8, 30, rockM, false, 3);
   addBox(CX, 7, 0, 30, 1, 30, rockDarkM, false, 3);
@@ -1053,6 +1058,7 @@ const CX = 200, CAVE_SPAWN = new V3(CX, 0, 11);
     const t = R(-14, 14), side = i % 4, s = R(1.4, 3);
     const p = side === 0 ? new V3(CX + t, R(0, 6), -14.4) : side === 1 ? new V3(CX + t, R(0, 6), 14.4) : side === 2 ? new V3(CX - 14.4, R(0, 6), t) : new V3(CX + 14.4, R(0, 6), t);
     if (side === 1 && t > -9.8 && t < 5.4) continue; // keep the portal, the ore machine and the locker clear
+    if (side === 3 && t > -10.5 && t < -3.5) continue; // and the flooded passage
     addStatic(DOD, rockM, p, new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(s, s * R(.7, 1.2), s));
   }
   for (let i = 0; i < 26; i++) addStatic(DOD, rockDarkM, new V3(CX + R(-14, 14), 7, R(-14, 14)), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(R(1, 2.5), R(.5, 1), R(1, 2.5)));
@@ -1083,6 +1089,78 @@ const CX = 200, CAVE_SPAWN = new V3(CX, 0, 11);
     if (i % 4 === 0) { addStatic(new THREE.SphereGeometry(.12, 8, 6), boneM, new V3(x, .1, z)); continue; }
     addStatic(new THREE.CylinderGeometry(.025, .03, R(.35, .6), 5), boneM, new V3(x, .04, z), new THREE.Euler(Math.PI / 2, 0, R(0, 6)));
   }
+  // ---- the flooded passage: dive into the pool, swim under the wall through a tight tunnel, come up in the Drowned Grotto
+  const P1 = CX + 12.5, P2 = CX + 28, TZ = -7, T0 = CX + 14.5, T1 = CX + 26;   // pool centres, tunnel z, tunnel start and end
+  const wetM = lam(0x6a7a80, rockTex, { flatShading: true });
+  // pool 1, in the first cave: 4 x 4, 3m deep
+  addBox(P1, -4, TZ, 4, 1, 4, wetM, false, 2);                                         // bottom
+  addBox(P1 - 2.5, -4, TZ, 1, 3.9, 4, wetM, false, 2);                                 // near side
+  addBox(P1, -4, TZ - 2.5, 4, 3.9, 1, wetM, false, 2); addBox(P1, -4, TZ + 2.5, 4, 3.9, 1, wetM, false, 2);
+  // the tunnel: 1.5 wide, 1.5 high, 11.5 long, under the cave wall
+  addBox((T0 + T1) / 2, -4, TZ, T1 - T0, 1, 4, wetM, false, 2);                         // floor (top at y -3)
+  addBox((T0 + T1) / 2, -1.5, TZ, T1 - T0, 1.5, 4, wetM, false, 2);                     // ceiling (from y -1.5 up to the cave floor)
+  addBox((T0 + T1) / 2, -3, TZ - 1.5, T1 - T0, 1.5, 1.5, wetM, false, 2); addBox((T0 + T1) / 2, -3, TZ + 1.5, T1 - T0, 1.5, 1.5, wetM, false, 2);
+  for (let i = 0; i < 8; i++) addStatic(DOD, wetM, new V3(T0 + 1 + i * 1.35, -1.55, TZ + (i % 2 ? .62 : -.62)), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(R(.2, .35), R(.15, .25), R(.2, .3))); // it gets tight
+  const cyanG = glowM(0x3ae0ff);
+  for (let i = 0; i < 6; i++) addStatic(new THREE.ConeGeometry(.04, R(.15, .3), 5), cyanG, new V3(T0 + .8 + i * 1.9, -2.9, TZ + (i % 2 ? .6 : -.6)), new THREE.Euler(R(-.3, .3), 0, R(-.3, .3))); // crystals show the way
+  // pool 2, in the grotto
+  addBox(P2, -4, TZ, 4, 1, 4, wetM, false, 2);
+  addBox(P2 + 2.5, -4, TZ, 1, 3.9, 4, wetM, false, 2);
+  addBox(P2, -4, TZ - 2.5, 4, 3.9, 1, wetM, false, 2); addBox(P2, -4, TZ + 2.5, 4, 3.9, 1, wetM, false, 2);
+  for (const px of [P1, P2]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(4.02, 4.02), waterM); w.rotation.x = -Math.PI / 2; w.position.set(px, WATER_Y, TZ); w.renderOrder = 3; scene.add(w); }
+  for (const px of [P1, P2]) for (let a = 0; a < 6.28; a += .45) { const s = R(.15, .3); addStatic(DOD, rockM, new V3(px + Math.cos(a) * 2.25, s * .2, TZ + Math.sin(a) * 2.25), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(s, s * .5, s)); }
+  sign(640, 240, 2.6, new V3(CX + 14.47, 2.6, TZ), -Math.PI / 2, (g, w, h) => {
+    g.fillStyle = '#0c1820'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3ae0ff'; g.lineWidth = 8; g.strokeRect(5, 5, w - 10, h - 10);
+    g.textAlign = 'center'; g.fillStyle = '#3ae0ff'; g.font = '800 64px Rubik, sans-serif'; g.fillText('FLOODED PASSAGE', w / 2, 86);
+    g.fillStyle = '#e8ecf4'; g.font = '600 36px Rubik, sans-serif'; g.fillText('Dive in and swim through the tunnel.', w / 2, 146);
+    g.fillStyle = '#ffd25a'; g.fillText(`You need ${GROTTO_QUESTS} quests done to get past.`, w / 2, 200);
+  });
+  // the Drowned Grotto: x CX+26..CX+46, z -10..10
+  const GX = CX + 36;
+  addBox(GX + 2, -1, 0, 16, 1, 20, rockDarkM, false, 3);                                // floor right of the pool
+  addBox(P2, -1, 2.5, 4, 1, 15, rockDarkM, false, 3); addBox(P2, -1, -9.5, 4, 1, 1, rockDarkM, false, 3);
+  addBox(GX, 0, -10.25, 20.5, 6, .5, rockM, false, 3); addBox(GX, 0, 10.25, 20.5, 6, .5, rockM, false, 3);
+  addBox(CX + 25.75, 0, 0, .5, 6, 21, rockM, false, 3); addBox(CX + 46.25, 0, 0, .5, 6, 21, rockM, false, 3);
+  addBox(GX, 6, 0, 21, 1, 21, rockDarkM, false, 3);
+  for (let i = 0; i < 30; i++) {
+    const t = R(-9.5, 9.5), side = i % 4, sc = R(1.2, 2.4);
+    const p = side === 0 ? new V3(GX + t, R(0, 5), -10) : side === 1 ? new V3(GX + t, R(0, 5), 10) : side === 2 ? new V3(CX + 26, R(0, 5), t) : new V3(CX + 46, R(0, 5), t);
+    if (side === 2 && t < -3) continue;
+    addStatic(DOD, rockM, p, new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(sc, sc * R(.7, 1.2), sc));
+  }
+  for (let i = 0; i < 28; i++) { const h = R(.5, 2); addStatic(new THREE.ConeGeometry(R(.1, .3), h, 6), rockM, new V3(GX + R(-9.5, 9.5), 6 - h / 2, R(-9.5, 9.5)), new THREE.Euler(Math.PI, 0, 0)); }
+  const goldG = glowM(0xffb020);
+  for (const [x, z, c] of [[-8, 9, cyan], [9, 9, violet], [9, -9, cyan], [0, 9.4, goldG], [-3, -9.4, violet], [9.5, 0, goldG]]) {
+    for (let k = 0; k < 7; k++) { const h = R(.4, 1.3); addStatic(new THREE.ConeGeometry(R(.08, .18), h, 5), c, new V3(GX + x + R(-.5, .5), h / 2, z + R(-.5, .5)), new THREE.Euler(R(-.4, .4), 0, R(-.4, .4))); }
+  }
+  for (const [x, z, h, r] of [[-4, 4, 2.2, .6], [3, -3, 1.8, .5], [6, 5, 2.6, .7]]) { addStatic(new THREE.ConeGeometry(r, h, 7), rockM, new V3(GX + x, h / 2, z)); addCollider(GX + x, 0, z, r * 1.1, h * .75, r * 1.1); }
+  for (let i = 0; i < 10; i++) addStatic(new THREE.CylinderGeometry(.025, .03, R(.35, .6), 5), boneM, new V3(GX + R(-8, 8), .04, R(-8, 8)), new THREE.Euler(Math.PI / 2, 0, R(0, 6)));
+  const GL1 = new THREE.PointLight(0xffc040, 3, 24, 1); GL1.position.set(GX - 2, 4, 0); scene.add(GL1);
+  const GL2 = new THREE.PointLight(0x3ae0ff, 1.8, 22, 1); GL2.position.set(GX + 6, 3.5, -5); scene.add(GL2);
+  sign(640, 160, 3, new V3(GX, 4.3, 9.98), Math.PI, (g, w, h) => {
+    g.fillStyle = '#1a1406'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffc23a'; g.lineWidth = 8; g.strokeRect(5, 5, w - 10, h - 10);
+    g.textAlign = 'center'; g.fillStyle = '#ffc23a'; g.font = '800 70px Rubik, sans-serif'; g.fillText('THE DROWNED GROTTO', w / 2, 104);
+  });
+}
+// water you can swim in: the jungle pond, and the flooded pool, tunnel and grotto pool in the caves
+const CAVE_WATER = [[CX + 10.5, CX + 14.5, -9, -5], [CX + 14.5, CX + 26, -7.75, -6.25], [CX + 26, CX + 30, -9, -5]];
+const inCaveWater = (x, z) => CAVE_WATER.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
+const inWaterXZ = (x, z) => inPond(x, z) || inCaveWater(x, z);
+const GROTTO_BACK = new V3(CX + 9.4, 0, -7);
+const questsDone = () => QUESTS.reduce((a, q) => a + Math.min(qs.lv[q.k] || 0, q.g.length), 0);
+let grottoMsgT = 0, grottoWelcome = false;
+// the tunnel only lets you through with enough quests done: otherwise you're put back by the pool
+function updateGrotto() {
+  if (mode === 'menu' || HEAD.x < CX + 14.6 || HEAD.x > CX + 25.5 || HEAD.y > 0) {
+    if (!grottoWelcome && HEAD.x > CX + 30 && HEAD.y > 0 && mode !== 'menu') { grottoWelcome = true; showMsg('THE DROWNED GROTTO. Gold everywhere. Swim back through the tunnel to leave.', 4); quest('grotto'); }
+    return;
+  }
+  const n = questsDone(); if (n >= GROTTO_QUESTS) return;
+  const dx = GROTTO_BACK.x - HEAD.x, dz = GROTTO_BACK.z - HEAD.z;
+  rig.position.x += dx; rig.position.z += dz; rig.position.y = 0; self.vel.set(0, 0, 0); rig.updateMatrixWorld(true); camera.getWorldPosition(HEAD);
+  for (const h of HL) { h.pos.x += dx; h.pos.z += dz; h.pos.y = Math.max(h.pos.y, .3); h.prev.copy(h.pos); }
+  sfx('splash', .8, null, .9);
+  if (now > grottoMsgT) { grottoMsgT = now + 3; showMsg(`The current pushes you back. You need ${GROTTO_QUESTS} quests done to swim through (you have ${n}). Press Q to see your quests.`, 4.5); }
 }
 portal(CX, 14.5, 'LOBBY', '#ffb020');
 
@@ -2006,10 +2084,16 @@ function deskMove(dt) {
   if (mv.lengthSq()) mv.normalize().multiplyScalar(self.monster ? 5.5 : 3.6);
   self.vel.x = mv.x + self.knock.x; self.vel.z = mv.z + self.knock.z; self.knock.multiplyScalar(Math.exp(-4 * dt)); self.vel.y -= GRAV * dt;
   if (keys.Space && self.grounded) { self.vel.y = self.monster ? 6.5 : 5; self.grounded = false; }
+  // swimming: Space swims up, C dives
+  if (typeof inWaterXZ === 'function' && inWaterXZ(rig.position.x, rig.position.z) && rig.position.y < WATER_Y + .05) {
+    if (keys.Space) self.vel.y = Math.max(self.vel.y, 2.6);
+    if (keys.KeyC) self.vel.y = Math.min(self.vel.y, -2.2);
+  }
   rig.position.addScaledVector(self.vel, dt);
   for (const y of [.45, 1.15]) {
     const p = rig.position.clone().add(new V3(0, y * self.S, 0));
-    if (pushOut(p, .25 * self.S, _n)) { rig.position.x = p.x; rig.position.z = p.z; if (_n.y < -.5 && self.vel.y > 0) self.vel.y = 0; }
+    const py = p.y;
+    if (pushOut(p, .25 * self.S, _n)) { rig.position.x = p.x; rig.position.z = p.z; if (_n.y < -.5) { rig.position.y += p.y - py; if (self.vel.y > 0) self.vel.y = 0; } }
   }
   const gy = groundAt(rig.position.x, rig.position.z, rig.position.y + .45);
   self.grounded = false;
@@ -2287,6 +2371,7 @@ function updateNPCs(dt) {
       continue;
     }
     if (n.push.lengthSq() > .001) { g.position.x += n.push.x * dt; g.position.z += n.push.z * dt; n.push.multiplyScalar(Math.exp(-5 * dt)); }
+    if (n.state !== 'held' && n.state !== 'air' && g.position.x > CX + 10 && inCaveWater(g.position.x, g.position.z)) g.position.x = CX + 10.1; // monkes don't walk on the flooded pool
     if (n.state === 'dead' && n.headlessT > 0) { animateHeadless(n, dt); animateRip(n, dt); continue; }
     if (n.state === 'dead') {
       n.deadT += dt; n.sh.visible = false;
@@ -2514,7 +2599,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); updateMining(dt); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies();
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -3065,8 +3150,11 @@ function makeOreNode(type, x, y, z) {
   const n = { type, g, pos: new V3(CX + x, y + .22, z), r: .42, hp: ORES[type].hp, cd: 0, respawnT: 0, shake: 0 };
   oreNodes.push(n); return n;
 }
-for (const [x, y, z] of [[-13.5, 0, -2], [-13.5, 0, 6.5], [-8, 0, -13.6], [1.5, 0, -13.6], [13.5, 0, -7], [13.5, 0, .5], [8, 0, 13.5], [4.5, 0, -5], [-7.5, 0, 1.5], [0, 0, -8.5], [-3, 0, 4.5], [7, 0, 3.5]]) makeOreNode('silver', x, y, z);
+for (const [x, y, z] of [[-13.5, 0, -2], [-13.5, 0, 6.5], [-8, 0, -13.6], [1.5, 0, -13.6], [9, 0, -12.5], [13.5, 0, .5], [8, 0, 13.5], [4.5, 0, -5], [-7.5, 0, 1.5], [0, 0, -8.5], [-3, 0, 4.5], [7, 0, 3.5]]) makeOreNode('silver', x, y, z);
 for (const [x, y, z] of [[-9.5, 3.7, -13.6], [-3.5, 3.7, -13.6], [13, 2.1, 10.2], [-12.7, 2.2, -10.2], [13.4, 0, -13.3]]) makeOreNode('gold', x, y, z);
+// the Drowned Grotto, through the flooded passage: rich in gold
+for (const [x, y, z] of [[30, 0, -1], [38, 0, 6.5], [44.5, 0, -7], [34, 0, 8.8], [42, 0, 2], [31, 0, 5], [39, 0, -8.6], [45, 0, 8]]) makeOreNode('gold', x, y, z);
+for (const [x, y, z] of [[36, 0, -6], [40, 0, -2], [34, 0, 1.5]]) makeOreNode('silver', x, y, z);
 
 // ---- the pickaxe: a real object you pick up off the table and swing
 const PICK_GRIP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.15, 0, 0));
