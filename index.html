@@ -3232,11 +3232,17 @@ function hitNode(n, h, p) {
 }
 // ---- ore chunks and bags are real things you carry
 function killDebris(d) { if (d.held) d.held.held = null; d.held = null; scene.remove(d.obj); const i = debris.indexOf(d); if (i >= 0) debris.splice(i, 1); }
+const CHUNK_M = {
+  silver: new THREE.MeshPhongMaterial({ color: 0xeef2fa, specular: 0xffffff, shininess: 110, emissive: 0x5a6478 }),
+  gold: new THREE.MeshPhongMaterial({ color: 0xffc23a, specular: 0xfff0a0, shininess: 110, emissive: 0x8a5a00 }),
+};
 function dropOre(type, p, dir) {
-  const g = new THREE.Group(), m = new THREE.Mesh(ICO, ORES[type].m); m.scale.setScalar(.055); g.add(m);
-  const r2 = new THREE.Mesh(DOD, oreRockM); r2.scale.setScalar(.036); r2.position.set(.03, -.02, .015); g.add(r2);
-  g.position.copy(p); scene.add(g);
-  const d = addDebris(g, new V3(R(-1.2, 1.2), R(2, 3.2), R(-1.2, 1.2)).addScaledVector(dir, -1), .06);
+  // big and bright, so dropped ore is easy to find on the dark cave floor
+  const g = new THREE.Group(), m = new THREE.Mesh(ICO, CHUNK_M[type]); m.scale.setScalar(.11); g.add(m);
+  for (const [x, y, z, k] of [[.07, .04, .03, .06], [-.06, -.03, .05, .05], [.01, .06, -.07, .05]]) { const b = new THREE.Mesh(ICO, CHUNK_M[type]); b.scale.setScalar(k); b.position.set(x, y, z); g.add(b); }
+  const r2 = new THREE.Mesh(DOD, oreRockM); r2.scale.setScalar(.06); r2.position.set(.05, -.05, .02); g.add(r2);
+  g.rotation.set(R(0, 3), R(0, 3), 0); g.position.copy(p); scene.add(g);
+  const d = addDebris(g, new V3(R(-1.2, 1.2), R(2, 3.2), R(-1.2, 1.2)).addScaledVector(dir, -1), .11);
   d.drip = 0; d.keep = true; d.ore = type; d.life = 180;
   return d;
 }
