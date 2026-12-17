@@ -1874,7 +1874,7 @@ function punch(h) {
       return;
     }
   }
-  for (const d of debris) if (!d.held && h.pos.distanceTo(d.obj.position) < d.r + .08) { d.vel.addScaledVector(h.vel, 1.2); d.rest = false; h.punchCd = .2; blood(d.obj.position, null, 6, 0, 1); return; }
+  for (const d of debris) if (!d.held && h.pos.distanceTo(d.obj.position) < d.r + .08) { d.vel.addScaledVector(h.vel, 1.2); d.rest = false; h.punchCd = .2; if (!d.clean) blood(d.obj.position, null, 6, 0, 1); return; }
 }
 
 // ---------- input ----------
@@ -2389,13 +2389,14 @@ function updateDebris(dt) {
       d.flyT += dt;
       if (d.vel.length() < 2.2 || d.flyT > 3) d.thrown = false;
       else if (sweepHit(d.obj.position, d.vel, dt, d.r, d.flyT < .4 ? d.src : null, false)) {
-        d.thrown = false; d.vel.multiplyScalar(-.2); d.vel.y = 1.5; d.ang.multiplyScalar(1.5); d.drip = 3;
+        d.thrown = false; d.vel.multiplyScalar(-.2); d.vel.y = 1.5; d.ang.multiplyScalar(1.5); if (!d.clean) d.drip = 3;
       }
     }
     if (pushOut(d.obj.position, d.r, _n)) {
       const vn = d.vel.dot(_n);
       if (vn < 0) {
-        if (-vn > 3) { blood(d.obj.position, _n, 10, 2, 1); splat(d.obj.position.clone().addScaledVector(_n, -d.r), _n, R(.12, .25)); splatSound(.3, d.obj.position, 1500); }
+        if (-vn > 3 && d.clean) { if (d.r > .05) sfx('crunch', .25, d.obj.position, R(2, 2.6)); }
+        else if (-vn > 3) { blood(d.obj.position, _n, 10, 2, 1); splat(d.obj.position.clone().addScaledVector(_n, -d.r), _n, R(.12, .25)); splatSound(.3, d.obj.position, 1500); }
         d.vel.addScaledVector(_n, -vn * 1.35); d.vel.multiplyScalar(.65); d.ang.multiplyScalar(.55);
       }
       if (d.vel.lengthSq() < .08 && _n.y > .5) d.rest = true;
@@ -3030,7 +3031,7 @@ function takePick(id, h) {
   storePick(true);
   mine.pick = id; mine.out = id; saveMine();
   const g = new THREE.Group(); g.add(makePickMesh(curPick())); g.position.copy(h.pos); scene.add(g);
-  const d = addDebris(g, new V3(), .14); d.keep = true; d.pick = true; d.drip = 0; d.rest = false;
+  const d = addDebris(g, new V3(), .14); d.keep = true; d.pick = true; d.drip = 0; d.clean = true; d.rest = false;
   d.tips = PICK_TIPS.map(() => new V3()); d.tipsOk = false;
   d.held = h; h.held = { type: 'debris', d }; d.qRel.copy(PICK_GRIP); g.quaternion.copy(h.quat).multiply(PICK_GRIP);
   pickD = d; redrawMine();
@@ -3206,7 +3207,7 @@ function oreChips(n, p, dir, k) {
   for (let i = 0; i < k; i++) {
     const g = new THREE.Group(), m = new THREE.Mesh(i % 2 ? ICO : DOD, i % 2 ? ORES[n.type].m : oreRockM); m.scale.setScalar(R(.02, .045)); g.add(m);
     g.position.copy(p); scene.add(g);
-    const d = addDebris(g, new V3(R(-1.5, 1.5), R(1.5, 3.5), R(-1.5, 1.5)).addScaledVector(dir, -1.5), .03); d.drip = 0;
+    const d = addDebris(g, new V3(R(-1.5, 1.5), R(1.5, 3.5), R(-1.5, 1.5)).addScaledVector(dir, -1.5), .03); d.drip = 0; d.clean = true;
   }
 }
 function hitNode(n, h, p) {
@@ -3243,7 +3244,7 @@ function dropOre(type, p, dir) {
   const r2 = new THREE.Mesh(DOD, oreRockM); r2.scale.setScalar(.06); r2.position.set(.05, -.05, .02); g.add(r2);
   g.rotation.set(R(0, 3), R(0, 3), 0); g.position.copy(p); scene.add(g);
   const d = addDebris(g, new V3(R(-1.2, 1.2), R(2, 3.2), R(-1.2, 1.2)).addScaledVector(dir, -1), .11);
-  d.drip = 0; d.keep = true; d.ore = type; d.life = 180;
+  d.drip = 0; d.clean = true; d.keep = true; d.ore = type; d.life = 180;
   return d;
 }
 function makeBagMesh(b) {
@@ -3288,7 +3289,7 @@ function holdBag(h) {
   if (bagD) killDebris(bagD);
   mine.worn = false;
   const g = new THREE.Group(); g.add(makeBagMesh(curBag())); g.position.copy(h.pos); scene.add(g);
-  const d = addDebris(g, new V3(), curBag().s); d.keep = true; d.bag = true; d.drip = 0; d.rest = false;
+  const d = addDebris(g, new V3(), curBag().s); d.keep = true; d.bag = true; d.drip = 0; d.clean = true; d.rest = false;
   d.held = h; h.held = { type: 'debris', d }; d.qRel.identity(); g.quaternion.copy(h.quat);
   bagD = d; saveMine(); redrawMine();
 }
