@@ -276,6 +276,7 @@ function boxAt(p) { for (const b of boxes) if (p.x > b.min.x && p.x < b.max.x &&
 function groundAt(x, z, yMax) { let g = -50; for (const b of boxes) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= yMax && b.max.y > g) g = b.max.y; return g; }
 
 // ---------- blood ----------
+let gameT = 0; // game clock that exists from the start, for timestamps made while the world is built
 const MAXP = 3200, pp = new Float32Array(MAXP * 3), pv = new Float32Array(MAXP * 3), pl = new Float32Array(MAXP), ps = new Float32Array(MAXP);
 let pi = 0;
 const dropM = new THREE.MeshPhongMaterial({ color: 0x6a040c, specular: 0x441414, shininess: 70 });
@@ -287,10 +288,11 @@ const splatMs = [0, 1, 2].map(k => new THREE.MeshPhongMaterial({ color: 0x4a0208
 const MAXD = 520, decalSets = splatMs.map(m => { const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), m, MAXD); im.frustumCulled = false; for (let i = 0; i < MAXD; i++) im.setMatrixAt(i, ZERO); im.renderOrder = 2; scene.add(im); return { im, i: 0 }; });
 const poolSet = (() => { const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20), new THREE.MeshPhongMaterial({ color: 0x3a0106, specular: 0x2a0808, shininess: 60, alphaMap: splatTex(2), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 60); im.frustumCulled = false; for (let i = 0; i < 60; i++) im.setMatrixAt(i, ZERO); scene.add(im); return { im, i: 0 }; })();
 const pools = [];
+const decalT = decalSets.map(() => new Float32Array(MAXD)), poolT = new Float32Array(60); // when each blood mark was made, so old ones can be cleared
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new V3(), _p = new V3(), _n = new V3(), ZAX = new V3(0, 0, 1), YAX = new V3(0, 1, 0);
 let decalBias = 0;
 function splat(p, n, size) {
-  const set = decalSets[Math.floor(Math.random() * 3)];
+  const si = Math.floor(Math.random() * 3), set = decalSets[si]; decalT[si][set.i] = gameT || .001;
   _q.setFromUnitVectors(ZAX, n); _q.multiply(_q2.setFromAxisAngle(ZAX, R(0, 6.3)));
   _s.set(size * R(.8, 1.2), size * R(.8, 1.2), 1);
   decalBias = (decalBias + 1) % 200;
@@ -299,7 +301,7 @@ function splat(p, n, size) {
 }
 function addPool(x, z, max) {
   const y = groundAt(x, z, 50);
-  const p = { idx: poolSet.i, pos: new V3(x, y + .006, z), size: .05, max, rot: R(0, 6.3) };
+  const p = { idx: poolSet.i, pos: new V3(x, y + .006, z), size: .05, max, rot: R(0, 6.3) }; poolT[p.idx] = gameT || .001;
   poolSet.i = (poolSet.i + 1) % 60;
   for (let i = pools.length - 1; i >= 0; i--) if (pools[i].idx === p.idx) pools.splice(i, 1);
   pools.push(p);
@@ -1565,7 +1567,7 @@ function ripInHalf(n, hA, hB) {
 }
 function removeNPC(n) { n.removed = true; n.alive = false; scene.remove(n.g); const i = npcs.indexOf(n); if (i >= 0) npcs.splice(i, 1); }
 function addDebris(obj, vel, r) {
-  const d = { obj, vel: vel.clone(), ang: new V3(R(-7, 7), R(-7, 7), R(-7, 7)), r, held: null, rest: false, drip: 4, qRel: new THREE.Quaternion() };
+  const d = { obj, vel: vel.clone(), ang: new V3(R(-7, 7), R(-7, 7), R(-7, 7)), r, held: null, rest: false, drip: 4, qRel: new THREE.Quaternion(), born: gameT };
   debris.push(d);
   if (debris.length > 170) { const i = debris.findIndex(x => !x.held && !x.keep); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
   return d;
@@ -2405,6 +2407,28 @@ function updateDebris(dt) {
     if (d.obj.position.y < -30) d.rest = true;
   }
 }
+// ---------- cleanup: after 3 minutes, loose body parts, dead bodies and blood fade away so the game stays smooth ----------
+const CLEAN_AFTER = 180;
+let cleanT = 0;
+const fading = [];
+function fadeAway(obj, done) { if (!fading.some(f => f.obj === obj)) fading.push({ obj, t: 1, s: obj.scale.clone(), done }); }
+function updateCleanup(dt) {
+  for (let i = fading.length - 1; i >= 0; i--) {
+    const f = fading[i]; f.t -= dt;
+    if (f.t <= 0) { fading.splice(i, 1); f.done(); } else f.obj.scale.copy(f.s).multiplyScalar(f.t);
+  }
+  cleanT -= dt; if (cleanT > 0) return; cleanT = 1;
+  const old = gameT - CLEAN_AFTER;
+  for (const d of debris) if (!d.held && !d.keep && d.born < old) fadeAway(d.obj, () => { if (d.held) return; scene.remove(d.obj); const i = debris.indexOf(d); if (i >= 0) debris.splice(i, 1); });
+  for (const n of npcs) {
+    if (n.alive || n.state === 'held') continue;
+    n.goneT = (n.goneT || 0) + 1;
+    if (n.goneT > CLEAN_AFTER) fadeAway(n.g, () => { if (!n.removed && n.state !== 'held') removeNPC(n); });
+  }
+  decalSets.forEach((set, si) => { let ch = false; const T = decalT[si]; for (let i = 0; i < MAXD; i++) if (T[i] && T[i] < old) { T[i] = 0; set.im.setMatrixAt(i, ZERO); ch = true; } if (ch) set.im.instanceMatrix.needsUpdate = true; });
+  let pc = false; for (let i = 0; i < 60; i++) if (poolT[i] && poolT[i] < old && !pools.some(p => p.idx === i)) { poolT[i] = 0; poolSet.im.setMatrixAt(i, ZERO); pc = true; }
+  if (pc) poolSet.im.instanceMatrix.needsUpdate = true;
+}
 function updateEmitters(dt) {
   for (let i = emitters.length - 1; i >= 0; i--) {
     const e = emitters[i];
@@ -2439,7 +2463,7 @@ function updateFlicker() {
 
 let menuYaw = 0;
 function loop() {
-  const dt = Math.min(clock.getDelta(), 1 / 30); now += dt;
+  const dt = Math.min(clock.getDelta(), 1 / 30); now += dt; gameT = now;
   if (mode === 'vr') { readVRInput(); vrLocomotion(dt); }
   else if (mode === 'desk') deskMove(dt);
   else { menuYaw += dt * .08; rig.rotation.y = menuYaw; camera.rotation.set(-.05, 0, 0); camera.position.set(0, 1.4, 0); rig.position.set(0, 0, 1); rig.updateMatrixWorld(true); }
@@ -2449,7 +2473,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); updateMining(dt); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); updateMining(dt); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies();
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
