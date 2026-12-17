@@ -2341,7 +2341,8 @@ function updateNPCs(dt) {
   }
 }
 // something flying (a thrown limb, organ, head or a whole monke) hits a monke
-function hitNPC(pos, r, vel, skip, heavy) {
+// noQuest: hits from pickaxes, bags and ore don't count as body-part throws
+function hitNPC(pos, r, vel, skip, heavy, noQuest) {
   const sp = vel.length();
   for (const n of npcs) {
     if (n === skip || n.removed || n.state === 'held' || n.state === 'air') continue;
@@ -2353,7 +2354,7 @@ function hitNPC(pos, r, vel, skip, heavy) {
       const c = tmpC.clone(), dir = vel.clone().multiplyScalar(1 / Math.max(sp, .01));
       blood(c, dir, Math.floor(40 + sp * 7), sp * .4, 1.6);
       blood(c, dir.clone().negate(), 25, 1.5, 1.2);
-      splatSound(.9, c, 650); sfx('crunch', .8, c, R(.8, 1.1)); quest('throwHits');
+      splatSound(.9, c, 650); sfx('crunch', .8, c, R(.8, 1.1)); if (!noQuest) quest('throwHits');
       n.push.addScaledVector(vel, heavy ? .5 : .3); n.push.y = 0;
       if (n.alive) { npcScream(n, 1, c, 1.15); n.state = 'flee'; n.timer = 7; n.g.rotation.z = R(-.5, .5); }
       p.hp -= (sp > 9 ? 3 : sp > 5 ? 2 : 1) + (heavy ? 1 : 0);
@@ -2371,9 +2372,9 @@ function hitNPC(pos, r, vel, skip, heavy) {
 }
 // test along the path travelled this frame so fast throws don't pass through
 const _sw = new V3();
-function sweepHit(pos, vel, dt, r, skip, heavy) {
+function sweepHit(pos, vel, dt, r, skip, heavy, noQuest) {
   const steps = Math.min(8, Math.ceil(vel.length() * dt / Math.max(r, .05)));
-  for (let i = steps; i >= 1; i--) { _sw.copy(pos).addScaledVector(vel, -dt * (i - 1) / steps); if (hitNPC(_sw, r, vel, skip, heavy)) return true; }
+  for (let i = steps; i >= 1; i--) { _sw.copy(pos).addScaledVector(vel, -dt * (i - 1) / steps); if (hitNPC(_sw, r, vel, skip, heavy, noQuest)) return true; }
   return false;
 }
 function updateDebris(dt) {
@@ -2388,7 +2389,7 @@ function updateDebris(dt) {
     if (d.thrown) {
       d.flyT += dt;
       if (d.vel.length() < 2.2 || d.flyT > 3) d.thrown = false;
-      else if (sweepHit(d.obj.position, d.vel, dt, d.r, d.flyT < .4 ? d.src : null, false)) {
+      else if (sweepHit(d.obj.position, d.vel, dt, d.r, d.flyT < .4 ? d.src : null, false, d.clean)) {
         d.thrown = false; d.vel.multiplyScalar(-.2); d.vel.y = 1.5; d.ang.multiplyScalar(1.5); if (!d.clean) d.drip = 3;
       }
     }
@@ -3366,7 +3367,7 @@ function pickSwing(h, d, dt) {
       _pv.copy(_pt).sub(d.tips[i]).divideScalar(Math.max(dt, 1e-3));
       const sp = _pv.length();
       if (sp > 2) for (const n of oreNodes) if (n.respawnT <= 0 && _pt.distanceTo(n.pos) < n.r + .04) { hitNode(n, h, _pt.clone()); break; }
-      if (sp > 3 && !(h.pickCd > now) && hitNPC(_pt, .07, _pv.clone(), null, true)) { h.pickCd = now + .3; buzz(h, 1, 80); }
+      if (sp > 3 && !(h.pickCd > now) && hitNPC(_pt, .07, _pv.clone(), null, true, true)) { h.pickCd = now + .3; buzz(h, 1, 80); }
     }
     d.tips[i].copy(_pt);
   }
@@ -3384,7 +3385,7 @@ function deskPickHit(h) {
   }
   if (best) { const p = ro.clone().addScaledVector(rd, bt - .3); h.vel.copy(rd).multiplyScalar(5); hitNode(best, h, p); return; }
   const p = ro.clone().addScaledVector(rd, 1.1);
-  if (hitNPC(p, .25, rd.clone().multiplyScalar(7), null, true)) buzz(h, 1, 80);
+  if (hitNPC(p, .25, rd.clone().multiplyScalar(7), null, true, true)) buzz(h, 1, 80);
 }
 // a dropped pickaxe lands lying flat on top of the ground, so it never sinks into the floor
 const _ph = new V3(), _px = new V3(), _pz = new V3(), _pm = new THREE.Matrix4(), UPV = new V3(0, 1, 0);
