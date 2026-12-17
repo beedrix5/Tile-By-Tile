@@ -1,5 +1,5 @@
 // Network first, cached copy when offline. Online play still needs a connection.
-const CACHE = 'ripmonke-v1';
+const CACHE = 'ripmonke-v2';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

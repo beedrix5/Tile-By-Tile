@@ -2840,13 +2840,23 @@ function startDesk() {
   showMsg('Welcome to the lobby. The red portal behind you leads to the jungle.', 4);
 }
 $('#deskBtn').addEventListener('click', startDesk);
-$('#vrBtn').addEventListener('click', async () => {
+let vrStarting = false;
+async function startVR(auto) {
+  if (vrStarting || mode === 'vr') return; vrStarting = true;
+  try { await startVR2(auto); } finally { vrStarting = false; }
+}
+$('#vrBtn').addEventListener('click', () => startVR(false));
+// Installed app on Quest: the headset can hand the page a VR session at launch
+// (sessiongranted), so it opens straight into VR instead of waiting on a flat menu.
+if (navigator.xr) navigator.xr.addEventListener('sessiongranted', () => startVR(true));
+if (navigator.xr && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) setTimeout(() => startVR(true), 300);
+async function startVR2(auto) {
   initAudio(); startAmbience(); startMusic();
   const msg = $('#msg');
-  if (!navigator.xr) { msg.textContent = 'This browser has no WebXR. On a Quest, open this page in the Meta Quest Browser. You can still play on desktop.'; return; }
+  if (!navigator.xr) { if (auto) return; msg.textContent = 'This browser has no WebXR. On a Quest, open this page in the Meta Quest Browser. You can still play on desktop.'; return; }
   try {
     const ok = await navigator.xr.isSessionSupported('immersive-vr');
-    if (!ok) { msg.textContent = 'No VR headset found. On a Quest, open this page in the Meta Quest Browser.'; return; }
+    if (!ok) { if (auto) return; msg.textContent = 'No VR headset found. On a Quest, open this page in the Meta Quest Browser.'; return; }
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
     await renderer.xr.setSession(session);
     try { renderer.xr.setFoveation(.2); } catch (e) { }
@@ -2856,9 +2866,10 @@ $('#vrBtn').addEventListener('click', async () => {
     showMsg('Push the floor with your hands to move. The red portal behind you goes to the jungle.', 6);
     session.addEventListener('end', () => { mode = 'menu'; $('#ui').classList.remove('hide'); camera.position.set(0, 1.15, 0); });
   } catch (e) {
+    if (auto) return; // no launch session: stay on the menu, the button still works
     msg.textContent = 'VR was blocked here (' + (e && e.name || 'error') + '). Open this page in its own tab in the Meta Quest Browser and try again.';
   }
-});
+}
 }
 </script>
 </body>
