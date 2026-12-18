@@ -83,6 +83,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Pull the trigger to make a fist. Swing it fast to punch: fists hit harder.</li>
           <li>Monkes are solid: touch or push a head or body and it shoves away from your hand.</li>
           <li>Grab your own arm or head and pull. Yes, really. Grab your own belly with both hands and pull them apart to tear yourself in half: up and down tears you at the waist, side to side splits you down the middle. Grab it with one hand and pull to drag your guts out.</li>
+          <li>Voice chat (GitHub version and the app): press A or X to turn it on, then A or X mutes and unmutes. You hear monkes near you, louder the closer they are.</li>
           <li>Self destruct: press both thumbsticks in at the same time. Three seconds later you burst, and so do monkes standing next to you. Press them again to cancel.</li>
           <li>Blood on your eyes? Wipe your hand across your face, or dunk your head in the jungle pond to wash it all off.</li>
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
@@ -103,7 +104,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>In water, hold Space to swim up and C to dive.</li>
-          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. Tab opens the online menu: see your room code or type in a friend's. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
+          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. Tab opens the online menu: see your room code, type in a friend's, or turn on voice chat. V mutes voice chat. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
     </div>
@@ -119,6 +120,9 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
     <p id="nmStatus" style="margin:0"></p>
     <div id="nmCodes">
       <div class="code"><span style="flex-basis:100%;font-weight:700">Your room code</span><b id="nmCode"></b><button id="nmCopy" type="button">Copy</button></div>
+      <h2 style="font-size:20px;margin-top:4px">Voice chat</h2>
+      <div class="row"><button id="nmVoice" type="button">Turn on voice chat</button><button id="nmMute" type="button" hidden>Mute mic</button></div>
+      <p class="small" id="nmVoiceInfo"></p>
       <form id="nmJoin"><label for="nmIn">Enter a code to join</label><input id="nmIn" maxlength="32" autocomplete="off" spellcheck="false" placeholder="e.g. monkefight"><button type="submit">Join</button></form>
       <div class="row"><button id="nmNew" type="button">Make a private code</button></div>
       <p class="small">Give your code to a friend. Everyone who joins the same code plays together, wherever they are. "main" is the public room.</p>
@@ -2298,6 +2302,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH' && self.head && hands.right.intact) { releaseHeld(hands.right, true); ripOwnHead(hands.right); }
   if (e.code === 'KeyJ' && hands.left.intact && hands.right.intact) { releaseHeld(hands.right, true); ripOwnArm(hands.left, hands.right); }
   if (e.code === 'KeyX') toggleSelfDestruct();
+  if (e.code === 'KeyV') voiceButton();
   if (e.code === 'KeyG' && self.head && !self.gutsOut) { const h = hands.right.intact ? hands.right : hands.left.intact ? hands.left : null; if (h) releaseHeld(h, true); spillOwnGuts(h); }
   if (e.code === 'KeyT' && self.head && hands.left.intact && hands.right.intact) {
     // the hands grab your sides (or top and bottom) and pull
@@ -2331,6 +2336,7 @@ function readVRInput() {
     h.trigger = b[0] ? b[0].value : 0;
     h.btn = !!(b[5] && b[5].pressed);
     h.stick = !!(b[3] && b[3].pressed);
+    h.ax = !!(b[4] && b[4].pressed);
     h.stickX = ax.length >= 4 ? ax[2] : (ax[0] || 0);
   }
 }
@@ -2537,6 +2543,8 @@ function updateHands(dt) {
     if (h.intact) { updateHeld(h, dt); punch(h); }
     if (vr && h.btn && !h.btnPrev) respawn();
     h.btnPrev = h.btn;
+    if (vr && h.ax && !h.axPrev) voiceButton();
+    h.axPrev = h.ax;
     if (vr && h === hands.right) { const both = hands.left.stick && hands.right.stick; if (both && !self.sdPrev) toggleSelfDestruct(); self.sdPrev = both; }
     // trigger = fist; gripping or holding something closes the hand part way
     let want = Math.max(h.trigger, h.held ? (h.held.type === 'rope' ? .75 : .6) : h.grip ? .45 : 0);
@@ -2921,7 +2929,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies();
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -3948,6 +3956,114 @@ function startDesk() {
   showMsg('Welcome to the lobby. The yellow portal behind you leads to the jungle.', 4);
 }
 $('#deskBtn').addEventListener('click', startDesk);
+$('#deskBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
+$('#vrBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
+
+// ---------- voice chat: proximity voice between players ----------
+// Voice goes over direct WebRTC calls (PeerJS), not the relay. Each player's voice id comes from their room id,
+// and the player with the lower id makes the call, so each pair has one call. Voices play through plain audio
+// elements so the headset's echo cancellation works; the volume follows how far away that monke is.
+const voice = { on: false, muted: false, mic: null, peer: null, calls: new Map(), state: 'off', retry: new Map() };
+const vid = id => 'rotv1-' + String(id).replace(/[^A-Za-z0-9_-]/g, '').slice(-40);
+function voicePossible() { return !!(net.room && net.room.name && typeof Peer === 'function' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+function voicePref(v) { try { if (v === undefined) return localStorage.getItem('ripmonke.voice') === '1'; localStorage.setItem('ripmonke.voice', v ? '1' : '0'); } catch (e) { } return false; }
+async function voiceStart() {
+  if (voice.on || voice.state === 'mic' || !voicePossible()) { if (!voicePossible() && net.room && !net.room.name) showMsg('Voice chat only works on the GitHub version, not on Claude Artifacts.', 3.5); return; }
+  voice.state = 'mic'; fillVoiceUI();
+  try { voice.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { voice.state = 'blocked'; fillVoiceUI(); showMsg('Voice chat needs your microphone. Allow it for this site, then try again.', 4); return; }
+  voice.on = true; voice.muted = false; voicePref(true);
+  voice.state = 'connecting'; fillVoiceUI(); voiceConnect();
+  showMsg('Voice chat on. Monkes near you can hear you. ' + (mode === 'vr' ? 'A or X mutes.' : 'V mutes.'), 3.5);
+}
+function voiceStop() {
+  voice.on = false; voice.state = 'off'; voicePref(false);
+  for (const rid of [...voice.calls.keys()]) voiceDrop(rid);
+  try { voice.peer && voice.peer.destroy(); } catch (e) { } voice.peer = null;
+  if (voice.mic) { for (const t of voice.mic.getTracks()) t.stop(); voice.mic = null; }
+  fillVoiceUI();
+}
+function voiceMute(m) {
+  voice.muted = m; if (voice.mic) for (const t of voice.mic.getAudioTracks()) t.enabled = !m;
+  showMsg(m ? 'Mic muted.' : 'Mic on.', 1.5); fillVoiceUI();
+}
+function voiceButton() { if (!voice.on) voiceStart(); else voiceMute(!voice.muted); }
+function voiceConnect() {
+  if (!voice.on) return;
+  if (!net.me) { setTimeout(voiceConnect, 1000); return; }
+  const pe = new Peer(vid(net.me), { debug: 0 }); voice.peer = pe;
+  pe.on('open', () => { if (voice.peer === pe) { voice.state = 'on'; fillVoiceUI(); } });
+  pe.on('call', call => {
+    if (!voice.on || !voice.mic) { try { call.close(); } catch (e) { } return; }
+    let rid = null; for (const id of net.peers.keys()) if (vid(id) === call.peer) rid = id;
+    if (!rid) { try { call.close(); } catch (e) { } return; }
+    voiceDrop(rid); call.answer(voice.mic); voiceTrack(call, rid);
+  });
+  pe.on('disconnected', () => { if (voice.peer === pe && !pe.destroyed) try { pe.reconnect(); } catch (e) { } });
+  pe.on('error', err => {
+    if (voice.peer !== pe) return;
+    if (err && err.type === 'unavailable-id') { try { pe.destroy(); } catch (e) { } setTimeout(voiceConnect, 3000); }
+  });
+}
+function voiceTrack(call, rid) {
+  const v = { call, el: null, an: null, buf: null, t0: performance.now() };
+  voice.calls.set(rid, v);
+  call.on('stream', st => {
+    if (voice.calls.get(rid) !== v || v.el) return;
+    const el = new Audio(); el.autoplay = true; el.srcObject = st; el.volume = 0; el.play().catch(() => { });
+    v.el = el;
+    if (AC) try { const an = AC.createAnalyser(); an.fftSize = 256; AC.createMediaStreamSource(st).connect(an); v.an = an; v.buf = new Uint8Array(an.fftSize); } catch (e) { }
+    fillVoiceUI();
+  });
+  const end = () => { if (voice.calls.get(rid) === v) voiceDrop(rid); };
+  call.on('close', end); call.on('error', end);
+}
+function voiceDrop(rid) {
+  const v = voice.calls.get(rid); if (!v) return; voice.calls.delete(rid);
+  try { v.call.close(); } catch (e) { }
+  if (v.el) { try { v.el.pause(); } catch (e) { } v.el.srcObject = null; }
+  const rp = net.peers.get(rid); if (rp && !rp.mon) rp.headG.userData.mouth.scale.y = .014;
+  fillVoiceUI();
+}
+setInterval(() => {
+  if (!voice.on || !voice.peer || !voice.peer.open || !net.me) return;
+  const nowMs = performance.now();
+  for (const rid of [...voice.calls.keys()]) {
+    const v = voice.calls.get(rid);
+    if (!net.peers.has(rid)) voiceDrop(rid);
+    else if (!v.el && nowMs - v.t0 > 15000) { voiceDrop(rid); voice.retry.set(rid, nowMs + 8000); } // they have voice off or cannot be reached
+  }
+  for (const rid of net.peers.keys()) {
+    if (voice.calls.has(rid) || !(vid(net.me) < vid(rid)) || (voice.retry.get(rid) || 0) > nowMs) continue;
+    try { voiceTrack(voice.peer.call(vid(rid), voice.mic), rid); } catch (e) { }
+  }
+}, 2000);
+const _vp = new V3();
+function updateVoice() {
+  if (!voice.calls.size) return;
+  for (const [rid, v] of voice.calls) {
+    if (!v.el) continue;
+    const rp = net.peers.get(rid);
+    if (!rp || !rp.alive) { v.el.volume = 0; continue; }
+    const d = rp.headG.getWorldPosition(_vp).distanceTo(HEAD);
+    v.el.volume = d > 30 ? 0 : Math.min(1, 1.6 / Math.max(d, .4)) * clamp((30 - d) / 8, 0, 1);
+    if (v.an && rp.hd && !rp.mon) {
+      v.an.getByteTimeDomainData(v.buf); let e = 0; for (let i = 0; i < v.buf.length; i += 4) { const x = v.buf[i] - 128; e += x * x; }
+      const lvl = Math.min(1, Math.sqrt(e / (v.buf.length / 4)) / 22);
+      rp.headG.userData.mouth.scale.y = .014 + lvl * .06;
+    }
+  }
+}
+function fillVoiceUI() {
+  const b = $('#nmVoice'), m = $('#nmMute'), info = $('#nmVoiceInfo'); if (!b) return;
+  const live = [...voice.calls.values()].filter(v => v.el).length;
+  b.textContent = voice.on ? 'Turn off voice chat' : voice.state === 'mic' ? 'Asking for the mic…' : 'Turn on voice chat';
+  m.hidden = !voice.on; m.textContent = voice.muted ? 'Unmute mic' : 'Mute mic';
+  info.textContent = !voicePossible() ? 'Voice chat is not available in this browser.'
+    : voice.state === 'blocked' ? 'The microphone is blocked. Allow it in this site\'s settings, then try again.'
+    : !voice.on ? 'Proximity voice: hear monkes near you, louder the closer they are. Needs your microphone. In VR, A or X turns it on and mutes; on desktop, V.'
+    : (voice.muted ? 'Your mic is muted. ' : '') + (live ? `Talking with ${live} monke${live > 1 ? 's' : ''}.` : 'Voice is on. Waiting for another monke with voice on.') + ' Voice uses direct links, so it can fail between some networks even when the game connects.';
+}
 
 // ---------- the online menu: Tab in game, or the ☰ button ----------
 function goRoom(v) {
@@ -3972,7 +4088,7 @@ function fillNetMenu() {
 function openNetMenu() {
   if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { }
   fillNetMenu(); $('#netMenu').hidden = false;
-  clearInterval(nmTimer); nmTimer = setInterval(() => { $('#nmStatus').textContent = netStatusText(); }, 1000);
+  fillVoiceUI(); clearInterval(nmTimer); nmTimer = setInterval(() => { $('#nmStatus').textContent = netStatusText(); fillVoiceUI(); }, 1000);
   $(net.room && net.room.name ? '#nmIn' : '#nmClose').focus();
 }
 function closeNetMenu() {
@@ -3981,6 +4097,8 @@ function closeNetMenu() {
 }
 function toggleNetMenu() { if ($('#netMenu').hidden) openNetMenu(); else closeNetMenu(); }
 $('#menuBtn').addEventListener('click', openNetMenu);
+$('#nmVoice').addEventListener('click', () => { if (voice.on) voiceStop(); else voiceStart(); });
+$('#nmMute').addEventListener('click', () => voiceMute(!voice.muted));
 $('#nmClose').addEventListener('click', closeNetMenu);
 $('#netMenu').addEventListener('click', e => { if (e.target === $('#netMenu')) closeNetMenu(); });
 $('#nmJoin').addEventListener('submit', e => { e.preventDefault(); if ($('#nmIn').value.trim()) goRoom($('#nmIn').value); });
@@ -3993,6 +4111,7 @@ $('#nmCopy').addEventListener('click', () => {
 let vrStarting = false;
 async function startVR(auto) {
   if (vrStarting || mode === 'vr') return; vrStarting = true;
+  if (auto && voicePref()) voiceStart(); // the app opens straight into VR: bring voice back if it was on
   try { await startVR2(auto); } finally { vrStarting = false; }
 }
 $('#vrBtn').addEventListener('click', () => startVR(false));

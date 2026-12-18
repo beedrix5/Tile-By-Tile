@@ -8,6 +8,7 @@ A legless monke gore game for VR (WebXR). You move by pushing the floor with you
   - Change the room in the menu's **Online room** box, in the in-game online menu (Tab or the ☰ button), or with `?room=yourname` in the URL.
   - The relay is public: anyone who knows a room code could read that room's game traffic. Nothing personal is sent.
   - `?net=p2p` uses direct PeerJS (WebRTC) links instead, through the free public PeerJS server.
+- Proximity voice chat: turn it on in the online menu, with A or X in VR, or V on desktop. Voice goes over direct WebRTC calls through the free public PeerJS server, not the relay, so it can fail between some networks. It does not work on claude.ai, where the microphone is blocked.
 - Asset credits are in `assets/CREDITS.txt`.
 
 ## 1. Host it (GitHub Pages)
