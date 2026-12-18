@@ -13,7 +13,7 @@
     const myId = PREFIX + room + '-' + Math.random().toString(36).slice(2, 10);
     const peerCbs = [], conCbs = [], topicCbs = {};
     const known = new Map(); // id -> presence (others only)
-    let me = null, hubPeer = null, conn = null, isHub = false, up = false, myPres = null, closed = false;
+    let me = null, hubPeer = null, conn = null, isHub = false, up = false, myPres = null, closed = false, fails = 0, signal = false;
     const hubClients = new Map(); // id -> {send, pres}
 
     const firePeers = (peers, left) => { for (const cb of peerCbs) try { cb({ peers, left }); } catch (e) { } };
@@ -75,8 +75,8 @@
       const c = me.connect(HUB, { reliable: true, serialization: 'json', metadata: { id: myId } });
       conn = c;
       let opened = false;
-      const t = setTimeout(() => { if (!opened) { try { c.close(); } catch (e) { } retry(); } }, 8000);
-      c.on('open', () => { opened = true; lastRx = Date.now(); clearTimeout(t); for (const id of [...known.keys()]) gotLeft(id); setUp(true); resend(); });
+      const t = setTimeout(() => { if (!opened) { fails++; setUp(false); try { c.close(); } catch (e) { } retry(); } }, 8000);
+      c.on('open', () => { opened = true; fails = 0; lastRx = Date.now(); clearTimeout(t); for (const id of [...known.keys()]) gotLeft(id); setUp(true); resend(); });
       c.on('data', m => { lastRx = Date.now(); onClientMsg(m); });
       const lost = () => { clearTimeout(t); if (conn !== c) return; conn = null; setUp(false); for (const id of [...known.keys()]) gotLeft(id); retry(); };
       c.on('close', lost); c.on('error', lost); c.__lost = lost;
@@ -103,7 +103,7 @@
       if (hubPeer && !hubPeer.destroyed) try { hubPeer.destroy(); } catch (e) { }
       const hp = new Peer(HUB, OPTS);
       hubPeer = hp;
-      hp.on('open', () => { if (hubPeer === hp) becomeHub(); });
+      hp.on('open', () => { if (hubPeer === hp) { fails = 0; becomeHub(); } });
       hp.on('error', err => {
         if (hubPeer !== hp) return;
         if (isHub) return; // a later error on a working hub; 'disconnected' handles reconnects
@@ -115,7 +115,7 @@
     };
 
     me = new Peer(myId, OPTS);
-    me.on('open', () => { firePeers([{ peer: myId, isMe: true, sameTab: true, kind: 'viewer', presence: null }], []); claim(); });
+    me.on('open', () => { signal = true; setUp(up); firePeers([{ peer: myId, isMe: true, sameTab: true, kind: 'viewer', presence: null }], []); claim(); });
     me.on('disconnected', () => { if (!me.destroyed) try { me.reconnect(); } catch (e) { } });
     me.on('error', err => { if (err && (err.type === 'peer-unavailable')) { /* hub vanished; conn timeout retries */ } });
     window.addEventListener('pagehide', () => { closed = true; try { hubPeer && hubPeer.destroy(); } catch (e) { } try { me.destroy(); } catch (e) { } });
@@ -128,6 +128,8 @@
       onPeers(cb) { peerCbs.push(cb); },
       onConnection(change, close) { conCbs.push({ change, close }); },
       connected() { return up; },
+      // why we are not online yet: 'server' (no link to the PeerJS server), 'host' (someone hosts the room but we cannot reach them), 'joining'
+      status() { return up ? 'online' : !signal ? 'server' : fails >= 2 ? 'host' : 'joining'; },
     };
   };
 })();

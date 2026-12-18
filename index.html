@@ -78,7 +78,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
-          <li>Multiplayer: anyone else who has this page open on claude.ai shows up as a monke. Punch their head to knock it off, or grab their head or hand and pull to rip it off.</li>
+          <li>Multiplayer: everyone who picks the same online room on the menu shows up as a monke (on claude.ai: everyone with the page open there). Punch their head to knock it off, or grab their head or hand and pull to rip it off.</li>
         </ul>
       </div>
       <div>
@@ -3108,10 +3108,11 @@ function gotRipped(d) {
 const netHud = document.createElement('div');
 netHud.style.cssText = 'position:fixed;right:12px;top:12px;font:600 13px Rubik,sans-serif;background:rgba(8,12,10,.75);color:#efe6d2;padding:6px 10px;border-radius:8px;pointer-events:none;display:none';
 document.body.appendChild(netHud);
+setInterval(() => { if (typeof net !== "undefined" && net.room) drawNetHud(); }, 1000);
 function drawNetHud() {
   const n = netCount();
   netHud.style.display = net.room ? 'block' : 'none';
-  netHud.textContent = net.room && net.room.connected() ? (n ? `Online: you + ${n} monke${n > 1 ? 's' : ''}` : 'Online: waiting for another monke') + (net.room.name ? ` · room ${net.room.name}` : '') : (net.room && net.room.name ? 'Connecting…' : 'Offline');
+  netHud.textContent = net.room && net.room.connected() ? (n ? `Online: you + ${n} monke${n > 1 ? 's' : ''}` : 'Online: waiting for another monke') + (net.room.name ? ` · room ${net.room.name}` : '') : (net.room && net.room.name ? ({ server: 'Connecting to the game server…', host: "Can't reach the room's host. Their network may be blocking it." }[net.room.status && net.room.status()] || 'Joining the room…') + ` · room ${net.room.name}` : 'Offline');
 }
 (async () => {
   try {
