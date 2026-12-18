@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0c0b06">
-<meta name="claude:search" content="A dark horror WebXR VR game for Meta Quest and desktop: you are a legless monke who moves by pushing off the ground and walls with your arms. Start in a lantern-lit cabin lobby, step through a portal into a foggy moonlit jungle and rip the arms and heads off NPC monkes, throw their bodies, or tear off your own limbs. Glossy cartoon blood and gore, low-poly style, similar to gorilla-tag fan games.">
+<meta name="claude:search" content="A dark horror WebXR VR game for Meta Quest and desktop: you are a legless monke who moves by pushing off the ground and walls with your arms. Start in an abandoned, flickering facility lobby, step through a portal into a foggy moonlit jungle and rip the arms and heads off NPC monkes, throw their bodies, or tear off your own limbs. Glossy cartoon blood and gore, low-poly style, similar to gorilla-tag fan games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -203,6 +203,35 @@ const mat = c => mats[c] || (mats[c] = lam(c));
 const plankM = lam(0xffffff, plankTex), groundM = lam(0xffffff, groundTex), barkM = lam(0xffffff, barkTex);
 const leafM = lam(0xffffff, leafTex, { flatShading: true }), stoneM = lam(0xffffff, stoneTex, { flatShading: true });
 const darkWoodM = lam(0x6a5a50, plankTex);
+// the lobby facility: stained concrete, grimy floor tiles, rusty steel and hazard stripes
+const concreteTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#74746e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 3000; i++) { const v = Math.random() < .5 ? 0 : 255; g.fillStyle = rgba(v, v, v, R(.03, .08)); g.fillRect(R(0, w), R(0, h), R(1, 4), R(1, 4)); }
+  tiled(g, w, h, () => { for (let i = 0; i < 14; i++) blot(g, (i * 137) % w, (i * 211) % h, 30 + (i * 17) % 50, 'rgba(40,38,30,.35)'); });
+  for (let i = 0; i < 16; i++) { const x = R(0, w), y0 = R(0, h * .5), l = R(80, 240), gr = g.createLinearGradient(0, y0, 0, y0 + l); gr.addColorStop(0, 'rgba(50,44,30,.4)'); gr.addColorStop(1, 'rgba(50,44,30,0)'); g.fillStyle = gr; g.fillRect(x, y0, R(3, 10), l); }
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, h / 2 - 2, w, 3); g.fillRect(0, 0, w, 2); g.fillRect(w / 2 - 1, 0, 3, h); g.fillRect(0, 0, 2, h);
+  g.fillStyle = 'rgba(0,0,0,.5)'; for (const y of [h * .25, h * .75]) for (const x of [w * .25, w * .75]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+});
+const tileTex = canvasTex(512, 512, (g, w, h) => {
+  const n = 4, s = w / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = R(64, 82) | 0; g.fillStyle = `rgb(${v},${v + 4},${v + 2})`; g.fillRect(i * s, j * s, s, s); for (let k = 0; k < 60; k++) { g.fillStyle = rgba(0, 0, 0, R(.03, .08)); g.fillRect(i * s + R(0, s), j * s + R(0, s), R(2, 6), R(2, 6)); } }
+  tiled(g, w, h, () => { for (let i = 0; i < 10; i++) blot(g, (i * 151) % w, (i * 233) % h, 30 + (i * 23) % 60, 'rgba(30,28,20,.4)'); });
+  g.fillStyle = '#1c1d1c'; for (let i = 0; i <= n; i++) { g.fillRect(i * s - 2, 0, 4, h); g.fillRect(0, i * s - 2, w, 4); }
+  g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(s * 1.2, s * 2.1); g.lineTo(s * 1.5, s * 2.5); g.lineTo(s * 1.45, s * 2.9); g.stroke();
+});
+const metalTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#4a4e52'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 400; i++) { g.strokeStyle = rgba(255, 255, 255, R(.02, .06)); g.lineWidth = 1; const y = R(0, h); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + R(-2, 2)); g.stroke(); }
+  tiled(g, w, h, () => { for (let i = 0; i < 6; i++) blot(g, (i * 97) % w, (i * 61) % h, 20 + (i * 7) % 30, 'rgba(90,50,20,.3)'); });
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h);
+  g.fillStyle = 'rgba(20,20,20,.8)'; for (const x of [12, w - 12]) for (const y of [12, h - 12]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+});
+const hazardTex = canvasTex(256, 64, (g, w, h) => {
+  g.fillStyle = '#e3b91f'; g.fillRect(0, 0, w, h); g.fillStyle = '#16140c';
+  for (let x = -128; x < w + 64; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 32, 0); g.lineTo(x + 32 + h, h); g.lineTo(x + h, h); g.closePath(); g.fill(); }
+  for (let i = 0; i < 200; i++) { g.fillStyle = rgba(0, 0, 0, R(.05, .2)); g.fillRect(R(0, w), R(0, h), R(1, 5), R(1, 3)); }
+});
+const concreteM = lam(0x9a9a92, concreteTex), tileM = lam(0x8a8c86, tileTex), steelM = lam(0xffffff, metalTex), steelDarkM = lam(0x77797c, metalTex), hazardM = lam(0xffffff, hazardTex), pipeM = lam(0x5a6068, metalTex);
 const fleshM = new THREE.MeshPhongMaterial({ color: 0x8c0a12, specular: 0x663333, shininess: 70 });
 const boneM = new THREE.MeshPhongMaterial({ color: 0xe8dcc0, shininess: 40 });
 const glowM = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
@@ -674,9 +703,17 @@ function sign(w, h, worldW, pos, rotY, draw) {
   const s = { c, t, draw, redraw() { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h); t.needsUpdate = true; } };
   s.redraw(); signs.push(s); return s;
 }
-function woodBoard(g, w, h) {
-  g.drawImage(plankTex.image, 0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 14; g.strokeRect(7, 7, w - 14, h - 14);
+// a steel panel with hazard stripes along the top and bottom, for the facility's signs
+function metalBoard(g, w, h) {
+  g.drawImage(metalTex.image, 0, 0, w, h); g.fillStyle = 'rgba(10,12,14,.55)'; g.fillRect(0, 0, w, h);
+  const s = Math.max(10, h * .045);
+  for (const y of [0, h - s]) {
+    g.save(); g.beginPath(); g.rect(0, y, w, s); g.clip(); g.fillStyle = '#e3b91f'; g.fillRect(0, y, w, s); g.fillStyle = '#16140c';
+    for (let x = -2 * s; x < w + 2 * s; x += s * 2) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y + s); g.closePath(); g.fill(); }
+    g.restore();
+  }
+  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = 'rgba(20,20,20,.9)'; for (const x of [s * 1.2, w - s * 1.2]) for (const y of [s * 2, h - s * 2]) { g.beginPath(); g.arc(x, y, Math.max(4, s * .25), 0, 7); g.fill(); }
 }
 function wrapText(g, text, x, y, maxW, lh) {
   for (const para of text.split('\n')) {
@@ -738,7 +775,7 @@ function questSummary() {
   showMsg(open.length ? open.join(' · ') : 'Every quest is done. You are the worst monke.', 5);
 }
 function drawQuestBoard(g, w, h) {
-  woodBoard(g, w, h);
+  metalBoard(g, w, h);
   const done = QUESTS.reduce((a, q) => a + Math.min(qs.lv[q.k] || 0, q.g.length), 0), all = QUESTS.reduce((a, q) => a + q.g.length, 0);
   g.fillStyle = '#c3141f'; g.font = '84px "Rubik Wet Paint", sans-serif'; g.textAlign = 'left'; g.fillText('QUESTS', 44, 104);
   g.fillStyle = '#efe6d2'; g.font = '600 34px Rubik, sans-serif'; g.textAlign = 'right'; g.fillText(`${done}/${all} done · ${shop.coins} coins`, w - 44, 96); g.textAlign = 'left';
@@ -774,39 +811,69 @@ function lantern(x, y, z, hanging) {
   flickers.push({ L, flame, base: 2.6, ph: R(0, 10) });
 }
 
-// ---------- LOBBY: a cabin at the origin ----------
+// ---------- LOBBY: an abandoned facility at the origin ----------
 const LOBBY_SPAWN = new V3(0, 0, 3), ARENA_SPAWN = new V3(100, 0, 25);
-addBox(0, -1, 0, 14, 1, 14, plankM, false, 3);
-addBox(0, 0, -7.25, 15, 5, .5, darkWoodM, false, 3);
-addBox(-7.25, 0, 0, .5, 5, 15, darkWoodM, false, 3);
-addBox(7.25, 0, 0, .5, 5, 15, darkWoodM, false, 3);
-addBox(-4.35, 0, 7.25, 6.3, 5, .5, darkWoodM, false, 3);
-addBox(4.35, 0, 7.25, 6.3, 5, .5, darkWoodM, false, 3);
-addBox(0, 3.4, 7.25, 2.4, 1.6, .5, darkWoodM, false, 3);
-addBox(0, 0, 8.2, 3, 3.4, .4, mat(0x1a0204));
-addBox(0, 5, 0, 15, .4, 15, darkWoodM, false, 3);
-for (let x = -6; x <= 6; x += 3) addBox(x, 4.6, 0, .35, .4, 14.5, barkM, true);
-for (const [x, z] of [[-6.9, -6.9], [6.9, -6.9], [-6.9, 6.9], [6.9, 6.9]]) addBox(x, 0, z, .5, 5, .5, barkM, true);
-// crates & ledge for practice
-addBox(-4.6, 0, -4.6, 1.3, 1.3, 1.3, plankM, false, 1.3);
-addBox(-5.9, 0, -5.9, 1.3, 2.6, 1.3, plankM, false, 1.3);
-addBox(-4.6, 1.3, -5.9, 1.3, .3, 1.3, plankM, false, 1.3);
-addBox(-6.4, 2.4, -2, 1.2, .3, 4, plankM, false, 2);
-lantern(0, 3.5, 0, true);
-lantern(-4.5, 1.9, 5.9, false);
-lantern(4, 3.5, -3, true);
+addBox(0, -1, 0, 14, 1, 14, tileM, false, 2.4);
+addBox(0, 0, -7.25, 15, 5, .5, concreteM, false, 3);
+addBox(-7.25, 0, 0, .5, 5, 15, concreteM, false, 3);
+addBox(7.25, 0, 0, .5, 5, 15, concreteM, false, 3);
+addBox(-4.35, 0, 7.25, 6.3, 5, .5, concreteM, false, 3);
+addBox(4.35, 0, 7.25, 6.3, 5, .5, concreteM, false, 3);
+addBox(0, 3.4, 7.25, 2.4, 1.6, .5, concreteM, false, 3);
+addBox(0, 0, 8.2, 3, 3.4, .4, mat(0x0a0a0a));
+addBox(0, 5, 0, 15, .4, 15, steelDarkM, false, 1.5);
+// steel I-beams across the ceiling
+for (let x = -6; x <= 6; x += 3) { addBox(x, 4.64, 0, .1, .36, 14.5, steelM, true, 1); addBox(x, 4.6, 0, .34, .06, 14.5, steelM, true, 1); addBox(x, 4.94, 0, .34, .06, 14.5, steelM, true, 1); }
+// steel pillars in the corners with hazard-striped feet
+for (const [x, z] of [[-6.9, -6.9], [6.9, -6.9], [-6.9, 6.9], [6.9, 6.9]]) { addBox(x, 0, z, .45, 5, .45, steelM, true, 1); addBox(x, 0, z, .5, .9, .5, hazardM, true, 1); }
+// a dark steel skirting along the walls
+addBox(0, 0, -6.97, 14, .22, .06, steelDarkM, true, 1); addBox(-6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1); addBox(6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1);
+// pipes along the back and left walls, with brackets and a valve
+{
+  const cyl = (r, l) => new THREE.CylinderGeometry(r, r, l, 8);
+  for (const [y, r] of [[4.15, .09], [4.4, .06]]) {
+    addStatic(cyl(r, 14), pipeM, new V3(0, y, -6.85), new THREE.Euler(0, 0, Math.PI / 2));
+    addStatic(cyl(r, 14), pipeM, new V3(-6.85, y, 0), new THREE.Euler(Math.PI / 2, 0, 0));
+  }
+  for (let t = -6; t <= 6; t += 2) { addBox(t, 4.05, -6.93, .08, .45, .16, steelDarkM, true, 1); addBox(-6.93, 4.05, t, .16, .45, .08, steelDarkM, true, 1); }
+  addStatic(cyl(.07, 4.15), pipeM, new V3(-6.6, 2.07, -6.85));                             // a pipe coming down the corner
+  addStatic(new THREE.TorusGeometry(.16, .025, 6, 14), mat(0xa01818), new V3(-6.6, 1.5, -6.7)); // valve wheel
+  addStatic(cyl(.12, .3), pipeM, new V3(-6.6, .15, -6.85));
+}
+// hazard stripes on the floor in front of each portal
+function hazardStrip(x, z, len, rotY = 0) {
+  const g = new THREE.PlaneGeometry(len, .26), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len);
+  addStatic(g, hazardM, new V3(x, .012, z), new THREE.Euler(-Math.PI / 2, 0, rotY));
+}
+hazardStrip(0, 6.55, 3.2); hazardStrip(-4.2, 6.25, 3.2); hazardStrip(4.2, 6.25, 3.2); hazardStrip(5.35, -6.25, 3.2);
+// metal crates and a steel catwalk ledge, for climbing practice
+addBox(-4.6, 0, -4.6, 1.3, 1.3, 1.3, steelM, false, 1.3);
+addBox(-5.9, 0, -5.9, 1.3, 2.6, 1.3, steelM, false, 1.3);
+addBox(-4.6, 1.3, -5.9, 1.3, .3, 1.3, steelDarkM, false, 1.3);
+addBox(-6.4, 2.4, -2, 1.2, .3, 4, steelDarkM, false, 1);
+// flickering fluorescent tubes
+function fluoro(x, y, z) {
+  addBox(x, y, z, 1.5, .08, .32, steelDarkM, true, 1);
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(1.36, .05, .12), glowM(0xe8fff4)); tube.position.set(x, y - .02, z); scene.add(tube);
+  const L = new THREE.PointLight(0xd8f0ff, 2.2, 16, 1.4); L.position.set(x, y - .35, z); scene.add(L);
+  flickers.push({ L, flame: tube, base: 2.2, ph: R(0, 10), tube: true });
+}
+fluoro(0, 4.52, 0);
+fluoro(-4.5, 4.52, 4.5);
+fluoro(4.5, 4.52, -3);
 // portals
 const portals = [];
-function portal(x, z, label, color) {
-  for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .45, 3.6, .7, stoneM, true, 1);
-  addBox(x, 3.4, z, 3.2, .4, .7, stoneM, true, 1);
+function portal(x, z, label, color, frameM = stoneM) {
+  for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .45, 3.6, .7, frameM, true, 1);
+  addBox(x, 3.4, z, 3.2, .4, .7, frameM, true, 1);
+  if (frameM === steelM) { for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .5, .9, .74, hazardM, true, 1); addBox(x, 3.35, z, 3.24, .12, .74, hazardM, true, 1); }
   const tex = canvasTex(256, 384, () => { });
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   plane.position.set(x, 1.7, z + (z > 0 ? -.05 : .05)); plane.rotation.y = z > 0 ? Math.PI : 0; scene.add(plane);
   const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x, 1.6, z + (z > 0 ? -1 : 1)); scene.add(L);
   const p = { tex, label, color }; portals.push(p); return p;
 }
-portal(0, 7.25, 'JUNGLE', '#d0121f');
+portal(0, 7.25, 'JUNGLE', '#d0121f', steelM);
 function drawPortal(p, time) {
   const c = p.tex.image, g = c.getContext('2d'), w = c.width, h = c.height;
   g.fillStyle = '#0a0102'; g.fillRect(0, 0, w, h);
@@ -839,12 +906,16 @@ function drawPortalIcon(g, label, t) {
     poly([[-42, -30], [42, -30], [43, -20], [-43, -20]], '#c8b898');
     circ(-14, 12, 20, '#8a0410'); circ(10, 26, 14, '#8a0410'); circ(22, -2, 9, '#8a0410'); circ(-30, 34, 7, '#8a0410');
     drip(-20, 26, 30 + Math.sin(t * 1.5) * 4, '#8a0410'); drip(12, 36, 36, '#8a0410'); drip(-2, 30, 18, '#8a0410');
-  } else if (label === 'LOBBY') {      // the lantern-lit cabin
-    poly([[-56, -6], [0, -52], [56, -6]], '#4a2e18');
-    poly([[-44, -8], [44, -8], [44, 58], [-44, 58]], '#7a5030');
-    g.fillStyle = '#5a3a20'; for (let y = 4; y < 58; y += 12) g.fillRect(-44, y, 88, 3);
-    poly([[-10, 58], [10, 58], [10, 22], [-10, 22]], '#2a1a0e');
-    circ(28, 18, 10, `rgba(255,${180 + Math.sin(t * 9) * 30 | 0},70,1)`); circ(-28, 18, 10, '#ffb347');
+  } else if (label === 'LOBBY') {      // the facility: a concrete block with a hazard-striped door
+    poly([[-58, -40], [58, -40], [58, 60], [-58, 60]], '#7a7a74');
+    poly([[-62, -48], [62, -48], [62, -36], [-62, -36]], '#4a4e52');
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-58, 10, 116, 3);
+    const lit = Math.sin(t * .9) > .93 && Math.random() < .55 ? .25 : 1;
+    for (const x of [-38, 22]) { g.fillStyle = `rgba(${200 * lit | 0},${255 * lit | 0},${235 * lit | 0},1)`; g.fillRect(x, -24, 16, 22); }
+    poly([[-16, 60], [16, 60], [16, 14], [-16, 14]], '#e3b91f');
+    g.save(); g.beginPath(); g.rect(-16, 14, 32, 46); g.clip(); g.fillStyle = '#16140c';
+    for (let y = 0; y < 100; y += 16) { g.beginPath(); g.moveTo(-20, 14 + y); g.lineTo(-20, 22 + y); g.lineTo(20, -18 + y); g.lineTo(20, -26 + y); g.closePath(); g.fill(); }
+    g.restore();
   } else if (label === 'LOCKED') {     // a padlock
     g.strokeStyle = '#9aa0aa'; g.lineWidth = 12; g.beginPath(); g.arc(0, -10, 28, Math.PI, 0); g.lineTo(28, 8); g.moveTo(-28, -10); g.lineTo(-28, 8); g.stroke();
     poly([[-44, 6], [44, 6], [44, 66], [-44, 66]], '#c8a030');
@@ -862,9 +933,9 @@ const healPad = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.Mesh
 healPad.rotation.x = -Math.PI / 2; healPad.position.set(-4.5, .02, 4); scene.add(healPad);
 const HEAL_AT = new V3(-4.5, 0, 4);
 // the MONSTER portal: opens only when another player is here
-const monPortal = portal(4.2, 6.95, 'LOCKED', '#8a1cff');
-portal(-4.2, 6.95, 'CAVES', '#2ab8ff');
-portal(5.35, -6.95, 'MALL', '#ff4fc8');
+const monPortal = portal(4.2, 6.95, 'LOCKED', '#8a1cff', steelM);
+portal(-4.2, 6.95, 'CAVES', '#2ab8ff', steelM);
+portal(5.35, -6.95, 'MALL', '#ff4fc8', steelM);
 
 // ---------- ARENA: a moonlit jungle at x = 100 ----------
 const AX = 100;
@@ -2609,7 +2680,13 @@ function checkZones() {
   if (missing && Math.hypot(HEAD.x - HEAL_AT.x, HEAD.z - HEAL_AT.z) < .9 && HEAD.y < 2.3 * self.S) heal();
 }
 function updateFlicker() {
-  for (const f of flickers) { const k = .8 + Math.sin(now * 13 + f.ph) * .08 + Math.sin(now * 31 + f.ph * 2) * .06 + (Math.random() - .5) * .08; f.L.intensity = f.base * k; f.flame.scale.set(1, k * 1.1, 1); }
+  for (const f of flickers) {
+    if (f.tube) { // fluorescent: steady, then now and then it stutters
+      const bad = Math.sin(now * .9 + f.ph) > .93 && Math.random() < .55, k = bad ? .12 : 1;
+      f.L.intensity = f.base * k; f.flame.material.color.setRGB(.85 * k + .1, .95 * k + .1, .9 * k + .1); continue;
+    }
+    const k = .8 + Math.sin(now * 13 + f.ph) * .08 + Math.sin(now * 31 + f.ph * 2) * .06 + (Math.random() - .5) * .08; f.L.intensity = f.base * k; f.flame.scale.set(1, k * 1.1, 1);
+  }
 }
 
 // ---------- performance: only the lights of the zone you're in are real ----------
@@ -3622,24 +3699,24 @@ redrawMine();
 // ---------- lobby signs ----------
 function buildSigns() {
   sign(1024, 400, 6, new V3(0, 3.1, -6.98), 0, (g, w, h) => {
-    woodBoard(g, w, h);
+    metalBoard(g, w, h);
     g.fillStyle = '#e3b91f'; g.font = '190px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText('ROT', w / 2, 225);
     g.fillStyle = '#e8dcc0'; g.font = '600 40px Rubik, sans-serif'; g.fillText('push the floor to move · grab and pull to rip', w / 2, 330);
   });
   sign(1024, 640, 5, new V3(-6.98, 2.3, 1.5), Math.PI / 2, (g, w, h) => {
-    woodBoard(g, w, h);
+    metalBoard(g, w, h);
     g.fillStyle = '#ffb347'; g.font = '800 54px Rubik, sans-serif'; g.fillText('HOW TO RIP', 48, 90);
     g.fillStyle = '#efe6d2'; g.font = '31px Rubik, sans-serif';
     wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull: up/down tears it at the waist, sideways splits it down the middle.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Other players are monkes too. With 2+ players, the purple portal opens: Be the Monster.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• B / Y heals you and brings you back here.\n• Portals: jungle (red), caves (blue), mall (pink, back wall).', 48, 148, w - 96, 49);
   });
   statSign = sign(1024, 560, 3.6, new V3(6.98, 2.4, 1.2), -Math.PI / 2, (g, w, h) => {
-    woodBoard(g, w, h);
+    metalBoard(g, w, h);
     g.fillStyle = '#c3141f'; g.font = '84px "Rubik Wet Paint", sans-serif'; g.fillText('BODY COUNT', 48, 120);
     [['Arms ripped', stats.limbs], ['Heads ripped', stats.heads], ['Monkes splatted', stats.splats], ['Times you ripped yourself', stats.self]]
       .forEach(([k, v], i) => { g.fillStyle = '#efe6d2'; g.font = '800 54px Rubik, sans-serif'; g.fillText(String(v), 48, 218 + i * 90); g.font = '40px Rubik, sans-serif'; g.fillText(k, 220, 218 + i * 90); });
   });
-  sign(512, 160, 1.5, new V3(-4.2, 4.3, 6.95), Math.PI, (g, w, h) => { woodBoard(g, w, h); g.fillStyle = '#5dff9a'; g.font = '800 60px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('HEAL PAD ↓', w / 2, 102); });
-  sign(512, 160, 1.5, new V3(5.35, 4.3, -6.98), 0, (g, w, h) => { woodBoard(g, w, h); g.fillStyle = '#ffb347'; g.font = '800 50px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('PRACTICE MONKES', w / 2, 98); });
+  sign(512, 160, 1.5, new V3(-4.2, 4.3, 6.95), Math.PI, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#5dff9a'; g.font = '800 60px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('HEAL PAD ↓', w / 2, 102); });
+  sign(512, 160, 1.5, new V3(5.35, 4.3, -6.98), 0, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#ffb347'; g.font = '800 50px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('PRACTICE MONKES', w / 2, 98); });
 }
 function buildMallSigns() {
   const cols = ['#ff4f6a', '#ffd23f', '#4fe0ff', '#9cff5a', '#ff8a2a', '#d08aff'];
