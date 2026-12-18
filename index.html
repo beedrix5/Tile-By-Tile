@@ -91,7 +91,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
-          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall.</li>
+          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall. Walk through the doorway in the back wall into the portal hall for three more: the butcher's meat plant, the abandoned hospital and the snowy forest.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
@@ -321,11 +321,13 @@ const glowM = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
 const statics = new Map();
 function triUV(geo, scale) {
   const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;
+  // world-space UVs, shifted by whole tiles so they stay small: far-off maps (x = 300) sampled black otherwise
+  geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new V3()), ox = Math.floor(c.x / scale), oy = Math.floor(c.y / scale), oz = Math.floor(c.z / scale);
   for (let i = 0; i < p.count; i++) {
     const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
-    if (ay >= ax && ay >= az) uv.setXY(i, p.getX(i) / scale, p.getZ(i) / scale);
-    else if (ax >= az) uv.setXY(i, p.getZ(i) / scale, p.getY(i) / scale);
-    else uv.setXY(i, p.getX(i) / scale, p.getY(i) / scale);
+    if (ay >= ax && ay >= az) uv.setXY(i, p.getX(i) / scale - ox, p.getZ(i) / scale - oz);
+    else if (ax >= az) uv.setXY(i, p.getZ(i) / scale - oz, p.getY(i) / scale - oy);
+    else uv.setXY(i, p.getX(i) / scale - ox, p.getY(i) / scale - oy);
   }
 }
 function addStatic(geo, m, pos, rot, scl, tri) {
@@ -755,8 +757,8 @@ let musicOn = true;
 function updateMusic(dt) {
   if (!music.lobby) return;
   const zk = zoneKey(HEAD.x); if (mode !== 'menu' && zk !== self.lastZone) { self.lastZone = zk; questVisit(zk); }
-  const j = zk === 'jungle' || zk === 'caves' || zk === 'pit' ? 1 : 0;
-  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : .05) - scene.fog.density) * Math.min(1, dt * 2);
+  const j = zk === 'jungle' || zk === 'caves' || zk === 'pit' || zk === 'snow' ? 1 : 0;
+  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : .05) - scene.fog.density) * Math.min(1, dt * 2);
   for (const k in music) { const a = music[k], want = musicOn && mode !== 'menu' ? (k === 'jungle' ? j * .45 : (1 - j) * .4) : 0; a.volume = clamp(a.volume + clamp(want - a.volume, -dt * .35, dt * .35), 0, 1); }
 }
 const HEAD = new V3(), HEADQ = new THREE.Quaternion();
@@ -827,7 +829,7 @@ const QUESTS = [
   { k: 'splats', t: n => `Splat ${n} monkes`, g: [10, 30, 60] },
   { k: 'spines', t: n => `Pull out ${n} spines`, g: [3, 10, 25] },
   { k: 'throwHits', t: n => `Hit monkes with thrown body parts ${n} times`, g: [10, 30, 60] },
-  { k: 'maps', t: () => 'Visit the jungle, the caves and the mall', g: [3] },
+  { k: 'maps', t: n => n <= 3 ? 'Visit 3 different maps' : 'Visit all 6 maps', g: [3, 6] },
   { k: 'washes', t: n => n === 1 ? 'Wash the blood off in the jungle pond' : `Wash off in the pond ${n} times`, g: [1, 10] },
   { k: 'selfHead', t: n => n === 1 ? 'Rip your own head off' : `Rip your own head off ${n} times`, g: [1, 10] },
   { k: 'pvpHeads', t: n => n === 1 ? "Rip another player's head off" : `Rip ${n} players' heads off`, g: [1, 10, 25] },
@@ -857,7 +859,7 @@ function quest(k, add = 1) {
   questSign && questSign.redraw();
 }
 function questVisit(zk) {
-  if (!['jungle', 'caves', 'mall'].includes(zk) || qs.seen.includes(zk)) return;
+  if (!['jungle', 'caves', 'mall', 'butcher', 'hospital', 'snow'].includes(zk) || qs.seen.includes(zk)) return;
   qs.seen.push(zk); quest('maps');
 }
 function questSummary() {
@@ -904,7 +906,8 @@ function lantern(x, y, z, hanging) {
 // ---------- LOBBY: an abandoned facility at the origin ----------
 const LOBBY_SPAWN = new V3(0, 0, 3), ARENA_SPAWN = new V3(100, 0, 25);
 addBox(0, -1, 0, 14, 1, 14, tileM, false, 2.4);
-addBox(0, 0, -7.25, 15, 5, .5, concreteM, false, 3);
+addBox(-4.75, 0, -7.25, 5.5, 5, .5, concreteM, false, 3); addBox(4.75, 0, -7.25, 5.5, 5, .5, concreteM, false, 3); // the back wall, with a doorway
+addBox(0, 3, -7.25, 4, 2, .5, concreteM, false, 3);                                                                   // into the portal hall
 addBox(-7.25, 0, 0, .5, 5, 15, concreteM, false, 3);
 addBox(7.25, 0, 0, .5, 5, 15, concreteM, false, 3);
 addBox(-4.35, 0, 7.25, 6.3, 5, .5, concreteM, false, 3);
@@ -917,7 +920,7 @@ for (let x = -6; x <= 6; x += 3) { addBox(x, 4.64, 0, .1, .36, 14.5, steelM, tru
 // steel pillars in the corners with hazard-striped feet
 for (const [x, z] of [[-6.9, -6.9], [6.9, -6.9], [-6.9, 6.9], [6.9, 6.9]]) { addBox(x, 0, z, .45, 5, .45, steelM, true, 1); addBox(x, 0, z, .5, .9, .5, hazardM, true, 1); }
 // a dark steel skirting along the walls
-addBox(0, 0, -6.97, 14, .22, .06, steelDarkM, true, 1); addBox(-6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1); addBox(6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1);
+addBox(-4.5, 0, -6.97, 5, .22, .06, steelDarkM, true, 1); addBox(4.5, 0, -6.97, 5, .22, .06, steelDarkM, true, 1); addBox(-6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1); addBox(6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1);
 // pipes along the back and left walls, with brackets and a valve
 {
   const cyl = (r, l) => new THREE.CylinderGeometry(r, r, l, 8);
@@ -953,14 +956,14 @@ fluoro(-4.5, 4.52, 4.5);
 fluoro(4.5, 4.52, -3);
 // portals
 const portals = [];
-function portal(x, z, label, color, frameM = stoneM) {
+function portal(x, z, label, color, frameM = stoneM, lit = true) {
   for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .45, 3.6, .7, frameM, true, 1);
   addBox(x, 3.4, z, 3.2, .4, .7, frameM, true, 1);
   if (frameM === steelM) { for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .5, .9, .74, hazardM, true, 1); addBox(x, 3.35, z, 3.24, .12, .74, hazardM, true, 1); }
   const tex = canvasTex(256, 384, () => { });
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   plane.position.set(x, 1.7, z + (z > 0 ? -.05 : .05)); plane.rotation.y = z > 0 ? Math.PI : 0; scene.add(plane);
-  const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x, 1.6, z + (z > 0 ? -1 : 1)); scene.add(L);
+  if (lit) { const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x, 1.6, z + (z > 0 ? -1 : 1)); scene.add(L); }
   const p = { tex, label, color }; portals.push(p); return p;
 }
 portal(0, 7.25, 'JUNGLE', '#e3b91f', steelM);
@@ -1010,6 +1013,21 @@ function drawPortalIcon(g, label, t) {
     g.strokeStyle = '#9aa0aa'; g.lineWidth = 12; g.beginPath(); g.arc(0, -10, 28, Math.PI, 0); g.lineTo(28, 8); g.moveTo(-28, -10); g.lineTo(-28, 8); g.stroke();
     poly([[-44, 6], [44, 6], [44, 66], [-44, 66]], '#c8a030');
     circ(0, 28, 9, '#2a1a0e'); g.fillStyle = '#2a1a0e'; g.fillRect(-4, 28, 8, 22);
+  } else if (label === 'BUTCHER') {    // a bloody cleaver
+    g.save(); g.rotate(-.5);
+    g.fillStyle = '#5a3a22'; g.fillRect(-9, 18, 18, 56);
+    poly([[-42, -62], [40, -62], [40, 22], [-42, 22]], '#c8ccd4'); poly([[-42, -62], [40, -62], [40, -52], [-42, -52]], '#e8ecf2');
+    circ(28, -46, 7, '#16140c');
+    circ(-18, 4, 16, '#8a0410'); circ(4, 14, 10, '#8a0410'); drip(-24, 14, 22 + Math.sin(t * 1.5) * 4, '#8a0410'); drip(-4, 18, 16, '#8a0410');
+    g.restore();
+  } else if (label === 'HOSPITAL') {   // a red cross on a dirty white sign
+    poly([[-56, -56], [56, -56], [56, 56], [-56, 56]], '#d8d4c8');
+    poly([[-14, -42], [14, -42], [14, -14], [42, -14], [42, 14], [14, 14], [14, 42], [-14, 42], [-14, 14], [-42, 14], [-42, -14], [-14, -14]], '#b0141c');
+    drip(30, 50, 14 + Math.sin(t * 1.3) * 5, '#8a0410'); drip(-36, 50, 22, '#8a0410');
+  } else if (label === 'SNOW') {       // a snowy pine and falling flakes
+    poly([[-8, 66], [8, 66], [6, 40], [-6, 40]], '#5a3a22');
+    for (const [y, r] of [[44, 50], [14, 40], [-16, 30]]) { poly([[0, y - 46], [r, y], [-r, y]], '#2f5a40'); poly([[0, y - 46], [r * .45, y - 26], [-r * .45, y - 26]], '#eef4ff'); }
+    for (let i = 0; i < 9; i++) circ(((i * 37) % 120) - 60, ((t * 30 + i * 29) % 140) - 70, 3, '#eef4ff');
   } else if (label === 'MONSTER') {    // the monster's face
     circ(0, 0, 54, '#2e2224');
     circ(-20, -10, 10, '#ff2010'); circ(20, -10, 10, '#ff2010');
@@ -1355,7 +1373,7 @@ let grottoMsgT = 0, grottoWelcome = false;
 // the tunnel only lets you through with enough quests done: otherwise you're put back by the pool
 function updateGrotto() {
   if (mode === 'menu' || HEAD.x < CX + 14.6 || HEAD.x > CX + 25.5 || HEAD.y > 0) {
-    if (!grottoWelcome && HEAD.x > CX + 30 && HEAD.y > 0 && mode !== 'menu') { grottoWelcome = true; showMsg('THE DROWNED GROTTO. Gold everywhere. Swim back through the tunnel to leave.', 4); quest('grotto'); }
+    if (!grottoWelcome && HEAD.x > CX + 30 && HEAD.x < CX + 50 && HEAD.y > 0 && mode !== 'menu') { grottoWelcome = true; showMsg('THE DROWNED GROTTO. Gold everywhere. Swim back through the tunnel to leave.', 4); quest('grotto'); }
     return;
   }
   const n = questsDone(); if (n >= GROTTO_QUESTS) return;
@@ -1463,6 +1481,224 @@ const MX = -100, PIT_SPAWN = new V3(MX, 0, 15), PIT_MON_SPAWN = new V3(MX, 0, -1
   const L = new THREE.PointLight(0xff3018, 1.7, 40, 1.2); L.position.set(MX, 7.5, 0); scene.add(L);
 }
 portal(MX, 19.5, 'LOBBY', '#ffb020');
+
+// ---------- THE PORTAL HALL: through the lobby's back doorway, a tall hall with the newer maps ----------
+const HALL_BACK = -25.25, HALL_PORTALS = [];
+{
+  const H = 7, zc = -16.25;
+  addBox(0, -1, -16.05, 22, 1, 18.1, tileM, false, 2.4);                       // floor, from the doorway to the back wall
+  addBox(0, H, zc, 23, .4, 18.5, steelDarkM, false, 1.5);                   // ceiling
+  for (const s of [-1, 1]) addBox(s * 11.25, 0, zc, .5, H, 18.5, concreteM, false, 3);
+  addBox(0, 0, HALL_BACK, 23, H, .5, concreteM, false, 3);
+  for (const s of [-1, 1]) addBox(s * 9.5, 0, -7.25, 4, H, .5, concreteM, false, 3); // the front wall, wider than the lobby
+  addBox(0, 5.4, -7.25, 15, H - 5.4, .5, concreteM, false, 3);              // above the lobby's ceiling
+  for (let x = -9; x <= 9; x += 4.5) { addBox(x, 6.64, zc, .1, .36, 18, steelM, true, 1); addBox(x, 6.6, zc, .34, .06, 18, steelM, true, 1); addBox(x, 6.94, zc, .34, .06, 18, steelM, true, 1); }
+  for (const x of [-6, 6]) for (const z of [-12, -19.5]) { addBox(x, 0, z, .6, H, .6, steelM, false, 1); addBox(x, 0, z, .66, .9, .66, hazardM, true, 1); }
+  addBox(0, 0, HALL_BACK + .28, 22, .22, .06, steelDarkM, true, 1);
+  for (const s of [-1, 1]) addBox(s * 10.97, 0, zc, .06, .22, 18, steelDarkM, true, 1);
+  // crates to climb, and a high steel shelf along the left wall
+  addBox(-9.6, 0, -9.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-9.6, 1.3, -9.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-8.3, 0, -9.4, 1.3, 1.3, 1.3, steelM, false, 1.3);
+  addBox(-10.4, 3.4, -15, 1.4, .3, 8, steelDarkM, false, 1);
+  addBox(9.6, 0, -10, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(9.8, 0, -11.4, 1.2, .9, 1.2, steelM, false, 1.2);
+  addBox(3, 0, -14.5, 2.4, .45, .6, plankM, false, 1); addBox(-3, 0, -14.5, 2.4, .45, .6, plankM, false, 1);
+  hazardStrip(0, -7.7, 3.6);
+  fluoro(-4.5, 6.52, -11); fluoro(4.5, 6.52, -18.5);
+  for (const [x, label, color] of [[-7, 'BUTCHER', '#ff3a2a'], [0, 'HOSPITAL', '#5dffb0'], [7, 'SNOW', '#bfe6ff']]) {
+    HALL_PORTALS.push({ x, label }); portal(x, HALL_BACK + .3, label, color, steelM, false); hazardStrip(x, HALL_BACK + 1, 3.2);
+  }
+  const L = new THREE.PointLight(0xffe0b0, 1.1, 14, 1.3); L.position.set(0, 3, HALL_BACK + 3); scene.add(L);
+  for (let i = 0; i < 6; i++) { _n.set(0, 1, 0); splat(new V3(R(-9, 9), 0, R(-23, -9)), _n, R(.15, .45)); }
+}
+
+// ---------- THE BUTCHER at x = 300: a meat plant, with monke carcasses on hooks ----------
+const BX = 300, BUTCHER_SPAWN = new V3(BX, 0, 9.5);
+{
+  const whiteTileTex = canvasTex(256, 256, (g, w, h) => {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = R(178, 200) | 0; g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.fillRect(x * 32, y * 32, 32, 32); }
+    g.fillStyle = 'rgba(60,50,40,.5)'; for (let i = 0; i <= 8; i++) { g.fillRect(i * 32 - 1, 0, 2, h); g.fillRect(0, i * 32 - 1, w, 2); }
+    for (let i = 0; i < 10; i++) blot(g, R(0, w), R(0, h), R(14, 50), 'rgba(80,60,30,.3)');
+    for (let i = 0; i < 7; i++) blot(g, R(0, w), R(0, h), R(6, 26), 'rgba(110,0,8,.5)');
+    for (let i = 0; i < 6; i++) { const x = R(0, w), y0 = R(0, h * .6), l = R(30, 110); g.fillStyle = 'rgba(100,0,8,.55)'; g.fillRect(x, y0, R(2, 4), l); }
+  });
+  const wallM = lam(0xc4c0b4, whiteTileTex), floorM = lam(0x9a948a, whiteTileTex), railM = lam(0x8a8e94, metalTex);
+  const W = 30, D = 24, H = 6;
+  addBox(BX, -1, 0, W, 1, D, floorM, false, 2);
+  addBox(BX, H, 0, W + 1, .4, D + 1, steelDarkM, false, 1.5);
+  addBox(BX, 0, -D / 2 - .25, W + 1, H, .5, wallM, false, 3); addBox(BX, 0, D / 2 + .25, W + 1, H, .5, wallM, false, 3);
+  addBox(BX - W / 2 - .25, 0, 0, .5, H, D, wallM, false, 3); addBox(BX + W / 2 + .25, 0, 0, .5, H, D, wallM, false, 3);
+  // a gutter of old blood down the middle of the floor
+  addStatic(new THREE.PlaneGeometry(W - 2, .5), lam(0x3c0207), new V3(BX, .012, 0), new THREE.Euler(-Math.PI / 2, 0, 0));
+  // overhead rails with hooks and hanging carcasses: skinned monkes, ribs showing
+  const carcG = new THREE.SphereGeometry(1, 9, 7), ribG = new THREE.CylinderGeometry(.012, .012, .3, 4), chainG = new THREE.CylinderGeometry(.012, .012, 1, 4), hookG = new THREE.TorusGeometry(.06, .012, 4, 8, 4.2);
+  for (const z of [-6.5, -2.5, 1.5]) {
+    addBox(BX - 1, 4.6, z, 24, .12, .12, railM, true, 1);
+    for (let x = -12; x <= 10; x += 1.6) {
+      if (Math.sin(x * 3.1 + z) > .55) continue;                             // a few empty hooks
+      const px = BX - 1 + x, len = R(.6, 1.1), top = 4.6 - len;
+      addStatic(chainG, railM, new V3(px, 4.6 - len / 2, z), null, new V3(1, len, 1));
+      addStatic(hookG, railM, new V3(px, top - .04, z), new THREE.Euler(0, R(0, 3), Math.PI));
+      const sy = R(.48, .6), cy = top - .1 - sy;
+      addStatic(carcG, fleshM, new V3(px, cy, z), new THREE.Euler(0, R(0, 3), R(-.08, .08)), new V3(R(.2, .26), sy, R(.15, .19)));
+      for (let k = 0; k < 4; k++) addStatic(ribG, boneM, new V3(px, cy + .12 - k * .1, z + .17), new THREE.Euler(0, 0, Math.PI / 2));
+      addCollider(px, cy - sy, z, .4, sy * 2, .34);
+      if (Math.random() < .5) { _n.set(0, 1, 0); splat(new V3(px + R(-.2, .2), 0, z + R(-.2, .2)), _n, R(.2, .45)); }
+    }
+  }
+  // steel butcher tables
+  for (const x of [-9, -3, 3]) {
+    addBox(BX + x, .9, -8.3, 3, .1, 1.2, railM, false, 1);
+    for (const sx of [-1.3, 1.3]) for (const sz of [-.5, .5]) addBox(BX + x + sx, 0, -8.3 + sz, .08, .9, .08, railM, true, 1);
+    addCollider(BX + x, 0, -8.3, 3, .9, 1.2);
+    addStatic(new THREE.PlaneGeometry(2.2, .8), lam(0x4a0308), new V3(BX + x, 1.01, -8.3), new THREE.Euler(-Math.PI / 2, 0, 0));
+  }
+  // the conveyor, and the mincer at its end
+  addBox(BX - 6, 0, 5.5, 14, .85, 1.3, railM, false, 1);
+  addBox(BX - 6, .85, 5.5, 14, .04, 1.1, mat(0x1a1a1a), true, 1);
+  addBox(BX - 14.1, 0, 5.5, 1.8, 2.4, 2.2, steelDarkM, false, 1.2);
+  addBox(BX - 14.1, 2.4, 5.5, 1.4, .6, 1.8, hazardM, false, 1);
+  // a cold room in the far corner, through a gap in its wall
+  addBox(BX + 10.6, 0, -5, 8.8, H, .4, wallM, false, 3);
+  addBox(BX + 6.2, 0, -6.25, .4, H, 2.5, wallM, false, 3); addBox(BX + 6.2, 0, -10.75, .4, H, 2.5, wallM, false, 3);
+  for (let i = 0; i < 8; i++) addBox(BX + 6.2, .3, -8.85 + i * .25, .02, H - .3, .2, lam(0x9ab0b4, null, { transparent: true, opacity: .45 }), true, 1); // plastic strip curtain
+  lantern(BX + 11, 4.2, -9, true);
+  // a catwalk along the back wall, and steps up to it
+  addBox(BX - 6.5, 3, -11.1, 15, .25, 1.8, steelDarkM, false, 1);
+  addBox(BX - 6.5, 3.25, -10.2, 15, .9, .06, railM, true, 1); addCollider(BX - 6.5, 3.25, -10.2, 15, 1, .1);
+  for (let i = 0; i < 5; i++) addBox(BX + 1.4 + i * .8, 0, -11.1, .8, 3 - i * .6, 1.8, steelM, false, 1);
+  for (const [x, z, h] of [[12, 9, 1.3], [12.3, 7.6, 2.4], [-13, -3, 1.3], [-13, 8, 1.6]]) addBox(BX + x, 0, z, 1.3, h, 1.3, plankM, false, 1.3);
+  fluoro(BX - 7, 5.52, -4.5); fluoro(BX + 6, 5.52, 4); fluoro(BX - 4, 5.52, 8.5);
+  const L = new THREE.PointLight(0xff3a28, 1.3, 20, 1.2); L.position.set(BX - 4, 4.2, -1); scene.add(L);
+  const stainTex = canvasTex(256, 256, g => { for (let i = 0; i < 9; i++) blot(g, 128 + R(-60, 60), 128 + R(-60, 60), R(30, 80), 'rgba(90,0,6,.85)'); }, {});
+  const stainM = new THREE.MeshLambertMaterial({ map: stainTex, transparent: true, depthWrite: false });
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), stainM); const s = R(1.2, 3); m.scale.set(s, s, 1); m.rotation.set(-Math.PI / 2, 0, R(0, 6)); m.position.set(BX + R(-13, 13), .016, R(-10, 10)); scene.add(m); }
+}
+portal(BX, 11.75, 'LOBBY', '#ffb020');
+
+// ---------- THE HOSPITAL at x = -300: a dark ward of small rooms off one long corridor ----------
+const HX = -300, HOSPITAL_SPAWN = new V3(HX + 3, 0, 7.4), HOSP_SIGNS = [];
+{
+  const linoTex = canvasTex(256, 256, (g, w, h) => {
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#8fa294' : '#6e8072'; g.fillRect(x * 64, y * 64, 64, 64); }
+    for (let i = 0; i < 1500; i++) { g.fillStyle = rgba(0, 0, 0, R(.03, .09)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+    for (let i = 0; i < 12; i++) blot(g, R(0, w), R(0, h), R(14, 50), 'rgba(50,45,25,.35)');
+  });
+  const hWallTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#8e9e92'; g.fillRect(0, 0, w, h); g.fillStyle = '#5e6c62'; g.fillRect(0, h * .62, w, h * .38); g.fillStyle = '#3e4842'; g.fillRect(0, h * .6, w, 6);
+    for (let i = 0; i < 1500; i++) { g.fillStyle = rgba(0, 0, 0, R(.02, .07)); g.fillRect(R(0, w), R(0, h), R(1, 4), R(1, 4)); }
+    for (let i = 0; i < 8; i++) { const x = R(0, w), y0 = R(0, h * .4), l = R(40, 140), gr = g.createLinearGradient(0, y0, 0, y0 + l); gr.addColorStop(0, 'rgba(60,50,30,.45)'); gr.addColorStop(1, 'rgba(60,50,30,0)'); g.fillStyle = gr; g.fillRect(x, y0, R(4, 12), l); }
+  });
+  const carcG2 = new THREE.SphereGeometry(1, 9, 7);
+  const floorM = lam(0xffffff, linoTex), wallM = lam(0xffffff, hWallTex), sheetM = lam(0xd8d4c8), frameM = lam(0x9aa0a6, metalTex), curtainM = lam(0x6e8a84, null, { side: THREE.DoubleSide });
+  const W = 36, D = 20, H = 4, x0 = HX - W / 2, CW = 2, ROOM = 6;
+  addBox(HX, -1, 0, W, 1, D, floorM, false, 2.6);
+  addBox(HX, H, 0, W + 1, .3, D + 1, lam(0x6a706c, concreteTex), false, 2);
+  addBox(HX, 0, -D / 2 - .25, W + 1, H, .5, wallM, false, 4); addBox(HX, 0, D / 2 + .25, W + 1, H, .5, wallM, false, 4);
+  addBox(x0 - .25, 0, 0, .5, H, D, wallM, false, 4); addBox(x0 + W + .25, 0, 0, .5, H, D, wallM, false, 4);
+  for (const s of [-1, 1]) for (let k = 0; k < W / ROOM; k++) {
+    const a = x0 + k * ROOM, c = a + ROOM / 2;
+    // the corridor wall of this room, with a doorway in the middle
+    addBox((a + c - .7) / 2, 0, s * CW, c - .7 - a, H, .25, wallM, false, 4);
+    addBox((c + .7 + a + ROOM) / 2, 0, s * CW, a + ROOM - c - .7, H, .25, wallM, false, 4);
+    addBox(c, 2.4, s * CW, 1.4, H - 2.4, .25, wallM, false, 4);
+    if (k > 0) addBox(a, 0, s * (CW + 4), .25, H, 8, wallM, false, 4);
+    const lobbyRoom = s > 0 && k === 3, morgue = s < 0 && k === 5, theatre = s < 0 && k === 1;
+    HOSP_SIGNS.push({ x: c, z: s * (CW - .14), rot: s > 0 ? Math.PI : 0, text: lobbyRoom ? 'EXIT' : morgue ? 'MORGUE' : theatre ? 'SURGERY' : 'WARD ' + (k + 1 + (s > 0 ? 0 : 6)) });
+    if (lobbyRoom) continue;
+    if (morgue) {        // a wall of body drawers, two pulled out
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) addBox(c - 2.1 + i * 1.4, .2 + j * 1.2, s * 9.6, 1.3, 1.1, .8, frameM, false, 1);
+      addBox(c - 1.4, 1.4, s * 8.6, .8, .12, 1.6, frameM, false, 1); addBox(c + 1.4, .2, s * 8.6, .8, .12, 1.6, frameM, false, 1);
+      addStatic(carcG2, fleshM, new V3(c - 1.4, 1.62, s * 8.5), new THREE.Euler(Math.PI / 2, 0, 0), new V3(.22, .55, .14));
+      continue;
+    }
+    if (theatre) {       // an operating table under a big lamp
+      addBox(c, 0, s * 6, .5, .85, .5, frameM, false, 1); addBox(c, .85, s * 6, .9, .1, 2.1, frameM, false, 1);
+      addStatic(new THREE.PlaneGeometry(.8, 1.6), lam(0x4a0308), new V3(c, .96, s * 6), new THREE.Euler(-Math.PI / 2, 0, 0));
+      addStatic(new THREE.CylinderGeometry(.5, .6, .2, 10), frameM, new V3(c, 3.3, s * 6)); addStatic(new THREE.CylinderGeometry(.42, .42, .02, 10), glowM(0xfff6e0), new V3(c, 3.19, s * 6));
+      addStatic(new THREE.CylinderGeometry(.02, .02, .6, 4), frameM, new V3(c, 3.7, s * 6));
+      addBox(c + 2, 0, s * 7.5, .6, 1, .5, frameM, false, 1);
+      continue;
+    }
+    // two beds with stained sheets, and a curtain between them
+    for (const bx of [-1.4, 1.4]) {
+      const bz = s * 8.2;
+      addBox(c + bx, 0, bz, 1, .55, 2.1, frameM, false, 1);
+      addBox(c + bx, .55, bz, .95, .14, 2, sheetM, true, 1);
+      addBox(c + bx, .69, bz + s * .75, .6, .12, .35, sheetM, true, 1);
+      if (Math.sin(k * 7 + bx * 3 + s) > -.3) addStatic(new THREE.PlaneGeometry(R(.5, .8), R(.5, .9)), lam(0x5a0408), new V3(c + bx + R(-.1, .1), .7, bz + R(-.3, .3)), new THREE.Euler(-Math.PI / 2, 0, R(0, 3)));
+    }
+    addStatic(new THREE.PlaneGeometry(1.8, 2.2), curtainM, new V3(c, 1.35, s * 8), new THREE.Euler(0, Math.PI / 2, 0));
+    addBox(c, 2.47, s * 8, .04, .04, 2.2, frameM, true, 1);
+  }
+  // the exit room: the portal back to the lobby, and a reception desk
+  addBox(HX + 3 - 1.6, 0, 4.6, 1.8, 1.05, .6, lam(0xa89080, plankTex), false, 1);
+  fluoro(HX + 3, H - .08, 6.5);
+  // gurneys and a wheelchair left in the corridor
+  for (const [x, z] of [[-12, -.9], [-1, .8], [9, -.7]]) { addBox(HX + x, 0, z, 1.9, .8, .7, frameM, false, 1); addBox(HX + x, .8, z, 1.8, .08, .65, sheetM, true, 1); }
+  addStatic(new THREE.PlaneGeometry(1.4, .5), lam(0x4a0308), new V3(HX - 1, .89, .8), new THREE.Euler(-Math.PI / 2, 0, .1));
+  for (const x of [-14, -6, 2, 10]) fluoro(HX + x, H - .08, 0);
+  // a long smear down the corridor, as if something was dragged
+  const smearTex = canvasTex(64, 256, g => { for (let i = 0; i < 30; i++) blot(g, 32 + R(-10, 10), R(0, 256), R(8, 20), 'rgba(90,0,6,.6)'); }, {});
+  const smear = new THREE.Mesh(new THREE.PlaneGeometry(.7, 14), new THREE.MeshLambertMaterial({ map: smearTex, transparent: true, depthWrite: false }));
+  smear.rotation.set(-Math.PI / 2, 0, Math.PI / 2); smear.position.set(HX - 4, .014, .2); scene.add(smear);
+}
+portal(HX + 3, 9.75, 'LOBBY', '#ffb020');
+
+// ---------- SNOW at x = 400: a frozen pine forest at night ----------
+const SX = 400, SNOW_SPAWN = new V3(SX, 0, 27);
+{
+  const snowTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#c9d4e0'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2500; i++) { const v = R(180, 255) | 0; g.fillStyle = rgba(v, v, Math.min(255, v + 12), R(.1, .35)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+    tiled(g, w, h, () => { for (let i = 0; i < 8; i++) blot(g, (i * 97) % w, (i * 151) % h, 30 + (i * 13) % 40, 'rgba(120,140,170,.25)'); });
+  });
+  const snowM = lam(0xffffff, snowTex), pineM = lam(0x23402f, leafTex, { flatShading: true }), capM = lam(0xdfe8f2, null, { flatShading: true }), rockM = lam(0x6e7680, stoneTex, { flatShading: true });
+  const iceM = new THREE.MeshLambertMaterial({ color: 0x86aac4, transparent: true, opacity: .85 });
+  const S = 30;
+  addBox(SX, -1, 0, 2 * S + 4, 1, 2 * S + 4, snowM, false, 4);
+  addCollider(SX, 0, -S - .5, 2 * S + 2, 12, 1); addCollider(SX, 0, S + .5, 2 * S + 2, 12, 1); addCollider(SX - S - .5, 0, 0, 1, 12, 2 * S + 2); addCollider(SX + S + .5, 0, 0, 1, 12, 2 * S + 2);
+  // snowbanks and rocks around the edge
+  const DG = new THREE.DodecahedronGeometry(1, 0);
+  for (let a = 0; a < 120; a++) {
+    const t = a / 120 * 4, side = Math.floor(t), f = (t - side) * 2 * S - S;
+    const [x, z] = side === 0 ? [f, -S] : side === 1 ? [S, f] : side === 2 ? [-f, S] : [-S, -f];
+    if (side === 2 && Math.abs(x) < 3) continue;                              // leave the lobby portal clear
+    const s = R(1.2, 2.6); addStatic(DG, a % 3 ? capM : rockM, new V3(SX + x, s * .2, z), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(s, s * .7, s));
+  }
+  // pines: a trunk and three snowy cones
+  const cone = new THREE.ConeGeometry(1, 1, 7), trunk = new THREE.CylinderGeometry(.12, .18, 1, 6);
+  const clear = (x, z) => Math.hypot(x, z - 26) < 6 || Math.hypot(x - 10, z + 12) < 6 || Math.hypot(x + 10, z + 6) < 7.5 || Math.hypot(x - 3, z - 8) < 3;
+  let placed = 0;
+  for (let tries = 0; tries < 400 && placed < 46; tries++) {
+    const x = R(-27, 27), z = R(-27, 27); if (clear(x, z)) continue;
+    placed++; const h = R(3.5, 6.5);
+    addStatic(trunk, barkM, new V3(SX + x, h * .15, z), null, new V3(1, h * .3, 1)); addCollider(SX + x, 0, z, .36, h, .36);
+    for (let k = 0; k < 3; k++) { const r = (1.5 - k * .4) * h / 5, y = h * (.3 + k * .22); addStatic(cone, pineM, new V3(SX + x, y + h * .14, z), new THREE.Euler(0, R(0, 3), 0), new V3(r, h * .32, r)); addStatic(cone, capM, new V3(SX + x, y + h * .2, z), new THREE.Euler(0, R(0, 3), 0), new V3(r * .7, h * .2, r * .7)); }
+  }
+  for (let i = 0; i < 14; i++) { const x = R(-25, 25), z = R(-25, 22); if (clear(x, z)) continue; const s = R(.4, 1.1); addStatic(DG, rockM, new V3(SX + x, s * .3, z), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(s, s * .7, s)); addCollider(SX + x, 0, z, s * 1.4, s, s * 1.4); }
+  // a frozen pond (the ice holds)
+  const ice = new THREE.Mesh(new THREE.CircleGeometry(6, 32), iceM); ice.rotation.x = -Math.PI / 2; ice.position.set(SX - 10, .02, -6); scene.add(ice);
+  // a log cabin with a doorway, and a fire outside it
+  const logM = lam(0xc09a78, barkTex), cx = SX + 10, cz = -12;
+  addBox(cx, 0, cz - 2.5, 6, 2.6, .3, logM, false, 1.5);
+  addBox(cx - 3, 0, cz, .3, 2.6, 5, logM, false, 1.5); addBox(cx + 3, 0, cz, .3, 2.6, 5, logM, false, 1.5);
+  addBox(cx - 1.9, 0, cz + 2.5, 2.2, 2.6, .3, logM, false, 1.5); addBox(cx + 1.9, 0, cz + 2.5, 2.2, 2.6, .3, logM, false, 1.5); addBox(cx, 2.05, cz + 2.5, 1.6, .55, .3, logM, false, 1.5);
+  for (const s of [-1, 1]) { addStatic(BOXG, darkWoodM, new V3(cx + s * 1.6, 3.55, cz), new THREE.Euler(0, 0, -s * .58), new V3(3.9, .2, 5.8), 1.5); addStatic(BOXG, capM, new V3(cx + s * 1.6, 3.67, cz), new THREE.Euler(0, 0, -s * .58), new V3(3.9, .08, 5.8)); }
+  addCollider(cx, 2.6, cz, 6.3, 1.8, 5.4);
+  addBox(cx + 1.5, 0, cz - 1.6, 1.6, .6, .8, darkWoodM, false, 1);
+  lantern(cx - 2.2, 1.6, cz - 1.8, false);
+  for (let i = 0; i < 6; i++) addStatic(trunk, logM, new V3(cx + Math.cos(i) * .45, .08, cz + 5 + Math.sin(i) * .45), new THREE.Euler(Math.PI / 2, 0, i), new V3(.6, .7, .6));
+  lantern(cx, .45, cz + 5, false);
+  // blood shows up on snow: a trail from the pines to the pond
+  for (let i = 0; i < 14; i++) { _n.set(0, 1, 0); splat(new V3(SX - 4 - i * .5 + R(-.3, .3), 0, -14 + i * .55 + R(-.3, .3)), _n, R(.12, .3)); }
+}
+portal(SX, 29.6, 'LOBBY', '#ffb020');
+function buildHospSigns() {
+  for (const t of HOSP_SIGNS) sign(256, 64, 1.3, new V3(t.x, 3.05, t.z), t.rot, (g, w, h) => {
+    g.fillStyle = '#e8e4d8'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(80,60,30,.35)'; g.fillRect(0, h - 10, w, 10);
+    g.fillStyle = t.text === 'EXIT' ? '#0a8a3a' : t.text === 'MORGUE' ? '#7a0410' : '#1e3a4a'; g.font = '800 40px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText(t.text, w / 2, 46);
+    blot(g, R(0, w), R(0, h), R(8, 22), 'rgba(110,0,10,.55)');
+  });
+}
 // impaled heads by the lobby portal — a warning
 flushStatics();
 // grass tufts (one draw call)
@@ -1483,6 +1719,23 @@ function updateFireflies() {
   for (let i = 0; i < FF; i++) { const b = ffBase[i], t = now * .4 + b[3]; ffPos[i * 3] = b[0] + Math.sin(t) * .8; ffPos[i * 3 + 1] = b[1] + Math.sin(t * 1.7) * .3; ffPos[i * 3 + 2] = b[2] + Math.cos(t * .8) * .8; }
   ffGeo.attributes.position.needsUpdate = true;
   fireflies.material.opacity = .6 + Math.sin(now * 3) * .3;
+}
+// falling snow, only drawn in the snow
+const SNOWN = 700, snowGeo = new THREE.BufferGeometry(), snowPos = new Float32Array(SNOWN * 3);
+const snowBase = []; for (let i = 0; i < SNOWN; i++) { snowBase.push(R(0, 28), R(0, 28)); snowPos[i * 3 + 1] = R(0, 9); }
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const flakeTex = canvasTex(32, 32, g => blot(g, 16, 16, 16, 'rgba(255,255,255,1)'), {});
+const snowfall = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xeef4ff, map: flakeTex, size: .045, transparent: true, opacity: .9, depthWrite: false }));
+snowfall.frustumCulled = false; snowfall.userData.zone = 'snow'; zoneOnly.push(snowfall); scene.add(snowfall);
+function updateSnow(dt) {
+  // each flake has a fixed spot in a 28 m tile that wraps around you, so the snow stays put as you move
+  const wrap = (v, c) => c + ((((v - c + 14) % 28) + 28) % 28) - 14;
+  for (let i = 0; i < SNOWN; i++) {
+    let y = snowPos[i * 3 + 1] - dt * (.7 + (i % 5) * .12); if (y < 0) y += 9;
+    snowPos[i * 3 + 1] = y;
+    snowPos[i * 3] = wrap(snowBase[i * 2] + Math.sin(now * .5 + i) * .3, HEAD.x); snowPos[i * 3 + 2] = wrap(snowBase[i * 2 + 1], HEAD.z);
+  }
+  snowGeo.attributes.position.needsUpdate = true;
 }
 // sky dome and moon
 {
@@ -1877,11 +2130,12 @@ function addDebris(obj, vel, r) {
   if (debris.length > 110) { const i = debris.findIndex(x => !x.held && !x.keep); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
   return d;
 }
-const zoneKey = x => x > 150 ? 'caves' : x > 50 ? 'jungle' : x < -150 ? 'mall' : x < -50 ? 'pit' : 'lobby';
+const zoneKey = x => x > 350 ? 'snow' : x > 250 ? 'butcher' : x > 150 ? 'caves' : x > 50 ? 'jungle' : x < -250 ? 'hospital' : x < -150 ? 'mall' : x < -50 ? 'pit' : 'lobby';
 function zoneOf(x) {
   const k = zoneKey(x);
   return k === 'caves' ? { x0: CX - 13, x1: CX + 13, z0: -12.5, z1: 12, k } : k === 'jungle' ? { x0: AX - 29, x1: AX + 29, z0: -29, z1: 29, k }
-    : k === 'mall' ? { x0: MLX - 18.5, x1: MLX + 18.5, z0: -6.4, z1: 6.4, k } : { x0: -6.3, x1: 6.3, z0: -6.3, z1: 6.3, k };
+    : k === 'mall' ? { x0: MLX - 18.5, x1: MLX + 18.5, z0: -6.4, z1: 6.4, k } : k === 'butcher' ? { x0: BX - 13.5, x1: BX + 5.5, z0: -9.5, z1: 10.5, k }
+    : k === 'hospital' ? { x0: HX - 17.3, x1: HX + 17.3, z0: -9.4, z1: 9.4, k } : k === 'snow' ? { x0: SX - 27, x1: SX + 27, z0: -27, z1: 24, k } : { x0: -6.3, x1: 6.3, z0: -6.3, z1: 6.3, k };
 }
 const DUMMY_SPOTS = [[3.5, -3.5], [5, -.5], [3.8, 2.5]];
 for (const [x, z] of DUMMY_SPOTS) { const n = makeNPC(x, z, true); n.g.rotation.y = -Math.PI / 2 - .3; }
@@ -1897,6 +2151,7 @@ function spawnZoneNPC(cx) {
   makeNPC(x, z, false);
 }
 for (let i = 0; i < 6; i++) { spawnZoneNPC(CX); spawnZoneNPC(MLX); }
+for (let i = 0; i < 5; i++) { spawnZoneNPC(BX); spawnZoneNPC(HX); spawnZoneNPC(SX); spawnZoneNPC(SX); }
 // warning heads on spikes beside the lobby portal in the jungle
 for (const s of [-1, 1]) {
   const x = AX + s * 2.4, z = 31.2;
@@ -2774,6 +3029,9 @@ function updateNPCs(dt) {
     if (inZ('jungle') < 12) spawnArenaNPC();
     if (inZ('caves') < 6) spawnZoneNPC(CX);
     if (inZ('mall') < 6) spawnZoneNPC(MLX);
+    if (inZ('butcher') < 5) spawnZoneNPC(BX);
+    if (inZ('hospital') < 5) spawnZoneNPC(HX);
+    if (inZ('snow') < 9) spawnZoneNPC(SX);
     const dead = npcs.filter(n => !n.alive);
     if (dead.length > 18) removeNPC(dead[0]);
     for (const [x, z] of DUMMY_SPOTS) {
@@ -2886,9 +3144,16 @@ function checkZones() {
   if (Math.abs(HEAD.x) < 1.2 && HEAD.z > 6.55 && HEAD.z < 8 && HEAD.y < 4) { teleport(ARENA_SPAWN, 0); showMsg('THE JUNGLE. Rip some monkes. The yellow portal behind you goes back.', 4); return; }
   if (Math.abs(HEAD.x - AX) < 1.2 && HEAD.z > 31.8 && HEAD.z < 34 && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x + 4.2) < 1.2 && HEAD.z > 6.3 && HEAD.y < 4) { teleport(CAVE_SPAWN, 0); showMsg('THE CAVES. Dark, tight, full of monkes. Climb the rocks to the high ledge.', 4.5); return; }
-  if (Math.abs(HEAD.x - 5.35) < 1.2 && HEAD.z < -6.3 && HEAD.y < 4) { teleport(MALL_SPAWN, 0); showMsg('THE MALL. Closed for good. Take the escalators to the top floor.', 4.5); return; }
+  if (Math.abs(HEAD.x - 5.35) < 1.2 && HEAD.z < -6.3 && HEAD.z > -7.4 && HEAD.y < 4) { teleport(MALL_SPAWN, 0); showMsg('THE MALL. Closed for good. Take the escalators to the top floor.', 4.5); return; }
   if (Math.abs(HEAD.x - CX) < 1.2 && HEAD.z > 13.8 && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - MLX) < 1.2 && HEAD.z > 11.9 && HEAD.y < 3.4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
+  if (HEAD.z < HALL_BACK + .95 && HEAD.y < 4 && Math.abs(HEAD.x) < 12) for (const hp of HALL_PORTALS) if (Math.abs(HEAD.x - hp.x) < 1.2) {
+    if (hp.label === 'BUTCHER') { teleport(BUTCHER_SPAWN, 0); showMsg('THE BUTCHER. Meat on every hook. Climb the steps to the catwalk.', 4.5); }
+    else if (hp.label === 'HOSPITAL') { teleport(HOSPITAL_SPAWN, 0); showMsg('THE HOSPITAL. Nobody got better here. Check the wards, the surgery and the morgue.', 5); }
+    else { teleport(SNOW_SPAWN, 0); showMsg('THE SNOW. Cold, dark pines. Blood shows up nicely out here.', 4.5); }
+    return;
+  }
+  if ((Math.abs(HEAD.x - BX) < 1.2 && HEAD.z > 11.3 || Math.abs(HEAD.x - HX - 3) < 1.2 && HEAD.z > 9.3 || Math.abs(HEAD.x - SX) < 1.2 && HEAD.z > 28.9) && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - MX) < 1.2 && HEAD.z > 18.8 && HEAD.y < 5) { setMonster(false, true); teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - 4.2) < 1.2 && HEAD.z > 6.3 && HEAD.y < 4) {
     if (pitOpen()) { teleport(PIT_SPAWN, 0); showMsg('THE PIT. One of you becomes the giant MONSTER. The monster destroys. Everyone else survives.', 5); return; }
@@ -2913,14 +3178,18 @@ let lightPool = null, zoneLightSrc = [];
 function updateZoneLights() {
   if (!lightPool) {
     scene.traverse(o => { if (o.isPointLight) zoneLightSrc.push(o); });
-    for (const L of zoneLightSrc) { L.userData.zone = zoneKey(L.position.x); L.parent.remove(L); }
-    const per = {}; for (const L of zoneLightSrc) per[L.userData.zone] = (per[L.userData.zone] || 0) + 1;
+    // the portal hall behind the lobby has its own set: its lights plus the two lobby lights by the doorway
+    for (const L of zoneLightSrc) {
+      const k = zoneKey(L.position.x), p = L.position; L.parent.remove(L);
+      L.userData.zones = k !== 'lobby' ? [k] : p.z < -7.25 ? (p.z > -12 ? ['hall', 'lobby'] : ['hall']) : (Math.abs(p.x) < 5 && p.z < 1 && p.y > 4 ? ['lobby', 'hall'] : ['lobby']);
+    }
+    const per = {}; for (const L of zoneLightSrc) for (const k of L.userData.zones) per[k] = (per[k] || 0) + 1;
     lightPool = []; for (let i = 0; i < Math.max(1, ...Object.values(per)); i++) { const P = new THREE.PointLight(0, 0, 1); P.position.set(0, -500, 0); scene.add(P); lightPool.push(P); }
     lightPool.zone = null;
   }
-  const z = zoneKey(HEAD.x);
-  if (z !== lightPool.zone) { lightPool.zone = z; for (const o of zoneOnly) o.visible = o.userData.zone === z;
-    camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zone === z); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
+  const z = zoneKey(HEAD.x), lz = z === 'lobby' && HEAD.z < -7.5 ? 'hall' : z;
+  if (lz !== lightPool.zone) { lightPool.zone = lz; for (const o of zoneOnly) o.visible = o.userData.zone === z;
+    camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : z === 'snow' ? 52 : z === 'hospital' ? 38 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zones.includes(lz)); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
   for (const P of lightPool) { const L = P.userData.src; if (!L) continue; P.position.copy(L.position); P.color.copy(L.color); P.intensity = L.intensity; P.distance = L.distance; P.decay = L.decay; }
 }
 let menuYaw = 0;
@@ -2938,7 +3207,7 @@ function loop() {
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
   updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
-  if (zoneKey(HEAD.x) === 'jungle') updateFireflies();
+  if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt);
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
   renderer.render(scene, camera);
@@ -3921,7 +4190,8 @@ redrawMine();
 
 // ---------- lobby signs ----------
 function buildSigns() {
-  sign(1024, 400, 6, new V3(0, 3.1, -6.98), 0, (g, w, h) => {
+  sign(512, 128, 2.6, new V3(0, 3.55, -6.98), 0, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#e3b91f'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('PORTAL HALL', w / 2, 86); });
+  sign(1024, 400, 6, new V3(0, 5.3, HALL_BACK + .27), 0, (g, w, h) => {
     metalBoard(g, w, h);
     g.fillStyle = '#e3b91f'; g.font = '190px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText('ROT', w / 2, 225);
     g.fillStyle = '#e8dcc0'; g.font = '600 40px Rubik, sans-serif'; g.fillText('push the floor to move · grab and pull to rip', w / 2, 330);
@@ -3930,7 +4200,7 @@ function buildSigns() {
     metalBoard(g, w, h);
     g.fillStyle = '#ffb347'; g.font = '800 54px Rubik, sans-serif'; g.fillText('HOW TO RIP', 48, 90);
     g.fillStyle = '#efe6d2'; g.font = '31px Rubik, sans-serif';
-    wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull: up/down tears it at the waist, sideways splits it down the middle.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Other players are monkes too. With 2+ players, the purple portal opens: Be the Monster.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• B / Y heals you and brings you back here.\n• Portals: jungle (red), caves (blue), mall (pink, back wall).', 48, 148, w - 96, 49);
+    wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull: up/down tears it at the waist, sideways splits it down the middle.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Other players are monkes too. With 2+ players, the purple portal opens: Be the Monster.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• B / Y heals you and brings you back here.\n• More maps through the back door: the PORTAL HALL.', 48, 148, w - 96, 49);
   });
   statSign = sign(1024, 560, 3.6, new V3(6.98, 2.4, 1.2), -Math.PI / 2, (g, w, h) => {
     metalBoard(g, w, h);
@@ -3951,7 +4221,7 @@ function buildMallSigns() {
 }
 let built = false;
 function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(6.98, 2.45, -4.25), -Math.PI / 2, drawQuestBoard); }
-const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); for (const p of portals) drawPortal(p, 0); };
+const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); for (const p of portals) drawPortal(p, 0); };
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('80px "Rubik Wet Paint"'), document.fonts.load('600 40px Rubik'), document.fonts.load('800 40px Rubik')]).then(build, build);
 setTimeout(build, 2500);
 
