@@ -91,7 +91,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
-          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall. Walk through the doorway in the back wall into the portal hall for three more: the butcher's meat plant, the abandoned hospital and the snowy forest. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
+          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall. Walk through the doorway in the back wall into the portal hall for three more: the butcher's meat plant, the abandoned hospital and the snowy forest, and three more on its other walls: the carnival, the city rooftops and the desert canyon. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
@@ -750,8 +750,8 @@ let musicOn = true;
 function updateMusic(dt) {
   if (!music.lobby) return;
   const zk = zoneKey(HEAD.x); if (mode !== 'menu' && zk !== self.lastZone) { self.lastZone = zk; questVisit(zk); }
-  const j = zk === 'jungle' || zk === 'caves' || zk === 'pit' || zk === 'snow' ? 1 : 0;
-  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : .05) - scene.fog.density) * Math.min(1, dt * 2);
+  const j = zk === 'jungle' || zk === 'caves' || zk === 'pit' || zk === 'snow' || zk === 'desert' ? 1 : 0;
+  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : zk === 'city' || zk === 'desert' ? .032 : zk === 'carnival' ? .04 : .05) - scene.fog.density) * Math.min(1, dt * 2);
   for (const k in music) { const a = music[k], want = musicOn && mode !== 'menu' ? (k === 'jungle' ? j * .45 : (1 - j) * .4) : 0; a.volume = clamp(a.volume + clamp(want - a.volume, -dt * .35, dt * .35), 0, 1); }
 }
 const HEAD = new V3(), HEADQ = new THREE.Quaternion();
@@ -822,7 +822,7 @@ const QUESTS = [
   { k: 'splats', t: n => `Splat ${n} monkes`, g: [10, 30, 60] },
   { k: 'spines', t: n => `Pull out ${n} spines`, g: [3, 10, 25] },
   { k: 'throwHits', t: n => `Hit monkes with thrown body parts ${n} times`, g: [10, 30, 60] },
-  { k: 'maps', t: n => n <= 3 ? 'Visit 3 different maps' : 'Visit all 6 maps', g: [3, 6] },
+  { k: 'maps', t: n => n < 9 ? `Visit ${n} different maps` : 'Visit all 9 maps', g: [3, 6, 9] },
   { k: 'washes', t: n => n === 1 ? 'Wash the blood off in the jungle pond' : `Wash off in the pond ${n} times`, g: [1, 10] },
   { k: 'selfHead', t: n => n === 1 ? 'Rip your own head off' : `Rip your own head off ${n} times`, g: [1, 10] },
   { k: 'pvpHeads', t: n => n === 1 ? "Rip another player's head off" : `Rip ${n} players' heads off`, g: [1, 10, 25] },
@@ -852,7 +852,7 @@ function quest(k, add = 1) {
   questSign && questSign.redraw();
 }
 function questVisit(zk) {
-  if (!['jungle', 'caves', 'mall', 'butcher', 'hospital', 'snow'].includes(zk) || qs.seen.includes(zk)) return;
+  if (!['jungle', 'caves', 'mall', 'butcher', 'hospital', 'snow', 'carnival', 'city', 'desert'].includes(zk) || qs.seen.includes(zk)) return;
   qs.seen.push(zk); quest('maps');
 }
 function questSummary() {
@@ -949,14 +949,16 @@ fluoro(-4.5, 4.52, 4.5);
 fluoro(4.5, 4.52, -3);
 // portals
 const portals = [];
-function portal(x, z, label, color, frameM = stoneM, lit = true) {
-  for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .45, 3.6, .7, frameM, true, 1);
-  addBox(x, 3.4, z, 3.2, .4, .7, frameM, true, 1);
-  if (frameM === steelM) { for (const s of [-1, 1]) addBox(x + 1.35 * s, 0, z, .5, .9, .74, hazardM, true, 1); addBox(x, 3.35, z, 3.24, .12, .74, hazardM, true, 1); }
+function portal(x, z, label, color, frameM = stoneM, lit = true, rot = z > 0 ? Math.PI : 0) {
+  const sw = Math.abs(Math.sin(rot)) > .5, B = (ox, y, w, h, d, m) => sw ? addBox(x, y, z + ox, d, h, w, m, true, 1) : addBox(x + ox, y, z, w, h, d, m, true, 1);
+  for (const s of [-1, 1]) B(1.35 * s, 0, .45, 3.6, .7, frameM);
+  B(0, 3.4, 3.2, .4, .7, frameM);
+  if (frameM === steelM) { for (const s of [-1, 1]) B(1.35 * s, 0, .5, .9, .74, hazardM); B(0, 3.35, 3.24, .12, .74, hazardM); }
   const tex = canvasTex(256, 384, () => { });
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  plane.position.set(x, 1.7, z + (z > 0 ? -.05 : .05)); plane.rotation.y = z > 0 ? Math.PI : 0; scene.add(plane);
-  if (lit) { const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x, 1.6, z + (z > 0 ? -1 : 1)); scene.add(L); }
+  const nx = Math.sin(rot), nz = Math.cos(rot);
+  plane.position.set(x + nx * .05, 1.7, z + nz * .05); plane.rotation.y = rot; scene.add(plane);
+  if (lit) { const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x + nx, 1.6, z + nz); scene.add(L); }
   const p = { tex, label, color }; portals.push(p); return p;
 }
 portal(0, 7.25, 'JUNGLE', '#e3b91f', steelM);
@@ -1021,6 +1023,22 @@ function drawPortalIcon(g, label, t) {
     poly([[-8, 66], [8, 66], [6, 40], [-6, 40]], '#5a3a22');
     for (const [y, r] of [[44, 50], [14, 40], [-16, 30]]) { poly([[0, y - 46], [r, y], [-r, y]], '#2f5a40'); poly([[0, y - 46], [r * .45, y - 26], [-r * .45, y - 26]], '#eef4ff'); }
     for (let i = 0; i < 9; i++) circ(((i * 37) % 120) - 60, ((t * 30 + i * 29) % 140) - 70, 3, '#eef4ff');
+  } else if (label === 'CARNIVAL') {   // a striped tent
+    poly([[0, -66], [58, 6], [-58, 6]], '#c8202a');
+    for (const x of [-34, 0, 34]) poly([[0, -66], [x + 10, 6], [x - 6, 6]], '#e8dcc0');
+    poly([[-50, 6], [50, 6], [50, 62], [-50, 62]], '#e8dcc0'); for (const x of [-40, -16, 8, 32]) poly([[x, 6], [x + 12, 6], [x + 12, 62], [x, 62]], '#c8202a');
+    poly([[-12, 62], [12, 62], [8, 24], [-8, 24]], '#160a0a');
+    g.fillStyle = '#e3b91f'; g.fillRect(-2, -84, 4, 20); poly([[2, -84], [24, -78], [2, -72]], '#e3b91f');
+  } else if (label === 'CITY') {       // a skyline with lit windows
+    for (const [x, w, h] of [[-62, 26, 70], [-34, 30, 110], [0, 26, 86], [28, 34, 124]]) {
+      poly([[x, 64], [x + w, 64], [x + w, 64 - h], [x, 64 - h]], '#2a2838');
+      for (let yy = 56 - h + 12; yy < 56; yy += 14) for (let xx = x + 5; xx < x + w - 6; xx += 9) if ((xx * 7 + yy * 3) % 5 < 2) { g.fillStyle = Math.sin(t * 2 + xx + yy) > .9 ? '#40382a' : '#e8c070'; g.fillRect(xx, yy, 5, 7); }
+    }
+  } else if (label === 'DESERT') {     // a cactus under the moon
+    circ(34, -50, 18, '#e8ecff'); circ(42, -56, 15, '#0a0102');
+    poly([[-70, 64], [70, 64], [70, 44], [-70, 50]], '#a07850');
+    g.strokeStyle = '#3a7a3a'; g.lineCap = 'round'; g.lineWidth = 18; g.beginPath(); g.moveTo(-6, 56); g.lineTo(-6, -40); g.stroke();
+    g.lineWidth = 12; g.beginPath(); g.moveTo(-6, 10); g.lineTo(-34, 10); g.lineTo(-34, -20); g.moveTo(-6, -4); g.lineTo(20, -4); g.lineTo(20, -30); g.stroke();
   } else if (label === 'MONSTER') {    // the monster's face
     circ(0, 0, 54, '#2e2224');
     circ(-20, -10, 10, '#ff2010'); circ(20, -10, 10, '#ff2010');
@@ -1490,14 +1508,18 @@ const HALL_BACK = -25.25, HALL_PORTALS = [];
   addBox(0, 0, HALL_BACK + .28, 22, .22, .06, steelDarkM, true, 1);
   for (const s of [-1, 1]) addBox(s * 10.97, 0, zc, .06, .22, 18, steelDarkM, true, 1);
   // crates to climb, and a high steel shelf along the left wall
-  addBox(-9.6, 0, -9.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-9.6, 1.3, -9.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-8.3, 0, -9.4, 1.3, 1.3, 1.3, steelM, false, 1.3);
+  addBox(-9.6, 0, -21.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-9.6, 1.3, -21.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-9.6, 0, -20.1, 1.3, 1.3, 1.3, steelM, false, 1.3);
   addBox(-10.4, 3.4, -15, 1.4, .3, 8, steelDarkM, false, 1);
-  addBox(9.6, 0, -10, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(9.8, 0, -11.4, 1.2, .9, 1.2, steelM, false, 1.2);
+  addBox(9.8, 0, -22.6, 1.2, .9, 1.2, steelM, false, 1.2);
   addBox(3, 0, -14.5, 2.4, .45, .6, plankM, false, 1); addBox(-3, 0, -14.5, 2.4, .45, .6, plankM, false, 1);
   hazardStrip(0, -7.7, 3.6);
   fluoro(-4.5, 6.52, -11); fluoro(4.5, 6.52, -18.5);
   for (const [x, label, color] of [[-7, 'BUTCHER', '#ff3a2a'], [0, 'HOSPITAL', '#5dffb0'], [7, 'SNOW', '#bfe6ff']]) {
-    HALL_PORTALS.push({ x, label }); portal(x, HALL_BACK + .3, label, color, steelM, false); hazardStrip(x, HALL_BACK + 1, 3.2);
+    HALL_PORTALS.push({ x, z: HALL_BACK + .3, nx: 0, nz: 1, label }); portal(x, HALL_BACK + .3, label, color, steelM, false); hazardStrip(x, HALL_BACK + 1, 3.2);
+  }
+  for (const [x, z, rot, label, color] of [[-7.5, -7.55, Math.PI, 'CARNIVAL', '#ff6a3a'], [7.5, -7.55, Math.PI, 'CITY', '#9a7aff'], [10.95, -15.5, -Math.PI / 2, 'DESERT', '#e8a050']]) {
+    HALL_PORTALS.push({ x, z, nx: Math.sin(rot), nz: Math.cos(rot), label }); portal(x, z, label, color, steelM, false, rot);
+    if (rot === Math.PI) hazardStrip(x, z - .7, 3.2); else hazardStrip(x - .7, z, 3.2, Math.PI / 2);
   }
   const L = new THREE.PointLight(0xffe0b0, 1.1, 14, 1.3); L.position.set(0, 3, HALL_BACK + 3); scene.add(L);
   for (let i = 0; i < 6; i++) { _n.set(0, 1, 0); splat(new V3(R(-9, 9), 0, R(-23, -9)), _n, R(.15, .45)); }
@@ -1685,6 +1707,241 @@ const SX = 400, SNOW_SPAWN = new V3(SX, 0, 27);
   for (let i = 0; i < 14; i++) { _n.set(0, 1, 0); splat(new V3(SX - 4 - i * .5 + R(-.3, .3), 0, -14 + i * .55 + R(-.3, .3)), _n, R(.12, .3)); }
 }
 portal(SX, 29.6, 'LOBBY', '#ffb020');
+
+// ---------- THE CARNIVAL at x = -400: a dead fairground with a carousel and a big wheel that still turn ----------
+const CVX = -400, CARNIVAL_SPAWN = new V3(CVX, 0, 24.5), carnival = { carousel: null, wheel: null, cabins: [] };
+{
+  const dirtTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#4a3e2e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2200; i++) { const v = R(40, 110) | 0; g.fillStyle = rgba(v, v * .85 | 0, v * .6 | 0, R(.15, .4)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+    for (let i = 0; i < 120; i++) { g.strokeStyle = rgba(170, 150, 80, R(.2, .5)); g.lineWidth = 1; const x = R(0, w), y = R(0, h), a = R(0, 6); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); g.stroke(); }
+    tiled(g, w, h, () => { for (let i = 0; i < 8; i++) blot(g, (i * 97) % w, (i * 151) % h, 30 + (i * 13) % 40, 'rgba(20,14,8,.3)'); });
+  });
+  const stripeTex = canvasTex(256, 64, (g, w, h) => {
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#d8ccb0' : '#9a1a1e'; g.fillRect(i * 32, 0, 32, h); }
+    for (let i = 0; i < 300; i++) { g.fillStyle = rgba(40, 30, 20, R(.05, .2)); g.fillRect(R(0, w), R(0, h), R(1, 4), R(1, 4)); }
+    for (let i = 0; i < 6; i++) blot(g, R(0, w), R(0, h), R(8, 24), 'rgba(50,30,10,.35)');
+  });
+  stripeTex.repeat.set(4, 1);
+  const dirtM = lam(0xffffff, dirtTex), stripeM = lam(0xffffff, stripeTex, { side: THREE.DoubleSide }), woodM = lam(0x8a6a4a, plankTex), paintM = lam(0x2a5a7a, null, { flatShading: true }), goldM = lam(0xb08a30, null, { flatShading: true });
+  const S = 28;
+  addBox(CVX, -1, 0, 2 * S + 4, 1, 2 * S + 4, dirtM, false, 4);
+  addCollider(CVX, 0, -S - .5, 2 * S + 2, 12, 1); addCollider(CVX, 0, S + .5, 2 * S + 2, 12, 1); addCollider(CVX - S - .5, 0, 0, 1, 12, 2 * S + 2); addCollider(CVX + S + .5, 0, 0, 1, 12, 2 * S + 2);
+  // a rickety plank fence all round
+  for (const [x, z, w, d] of [[0, -S, 2 * S, .12], [0, S, 2 * S, .12], [-S, 0, .12, 2 * S], [S, 0, .12, 2 * S]]) { addBox(CVX + x, .3, z, w, .15, d, woodM, true, 1); addBox(CVX + x, 1.1, z, w, .15, d, woodM, true, 1); }
+  for (let t = -S; t <= S; t += 3) for (const [x, z] of [[t, -S], [t, S], [-S, t], [S, t]]) addBox(CVX + x, 0, z, .16, 1.5, .16, woodM, true, 1);
+  // striped tents
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), cone = new THREE.ConeGeometry(1, 1, 10, 1, true);
+  for (const [x, z, r] of [[-15, -6, 3.2], [15, 5, 3.6], [-13, 13, 2.8]]) {
+    addStatic(cyl, stripeM, new V3(CVX + x, 1.3, z), null, new V3(r, 2.6, r));
+    addStatic(cone, stripeM, new V3(CVX + x, 3.8, z), null, new V3(r * 1.12, 2.4, r * 1.12));
+    addStatic(new THREE.CylinderGeometry(.04, .04, 1.2, 4), woodM, new V3(CVX + x, 5.4, z)); addStatic(new THREE.PlaneGeometry(.6, .35), lam(0xa01a1e, null, { side: THREE.DoubleSide }), new V3(CVX + x + .3, 5.8, z));
+    addCollider(CVX + x, 0, z, r * 1.4, 2.6, r * 1.4);
+  }
+  // the carousel: a still platform, with horses that go round on their own
+  addStatic(new THREE.CylinderGeometry(4.3, 4.4, .35, 20), woodM, new V3(CVX, .175, 0)); addCollider(CVX, 0, 0, 6, .35, 6);
+  addStatic(new THREE.CylinderGeometry(.28, .28, 4, 8), goldM, new V3(CVX, 2, 0)); addCollider(CVX, 0, 0, .56, 4, .56);
+  addStatic(new THREE.ConeGeometry(4.8, 1.6, 20, 1, true), stripeM, new V3(CVX, 4.7, 0));
+  addStatic(new THREE.CylinderGeometry(4.8, 4.8, .3, 20, 1, true), lam(0xd8ccb0, null, { side: THREE.DoubleSide }), new V3(CVX, 3.85, 0));
+  {
+    const horse = [], poles = [], cg = new THREE.Group(); cg.position.set(CVX, 0, 0); scene.add(cg); carnival.carousel = cg;
+    const bx = new THREE.BoxGeometry(1, 1, 1), pole = new THREE.CylinderGeometry(.03, .03, 3.5, 5);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2, x = Math.cos(a) * 3.1, z = Math.sin(a) * 3.1, y = 1.25 + (i % 2) * .25, rot = [0, -a, 0];
+      const off = (dx, dy, dz) => [x + Math.cos(a + Math.PI / 2) * dz + Math.cos(a) * dx, y + dy, z + Math.sin(a + Math.PI / 2) * dz + Math.sin(a) * dx];
+      horse.push([bx, off(0, 0, 0), [.22, .32, .85], rot], [bx, off(0, .32, .42), [.16, .42, .2], [0, -a, 0]], [bx, off(0, .5, .58), [.14, .16, .32], rot]);
+      for (const [lx, lz] of [[-.07, .3], [.07, .3], [-.07, -.3], [.07, -.3]]) horse.push([bx, off(lx, -.35, lz), [.06, .42, .07], rot]);
+      poles.push([pole, [x, 2.1, z], [1, 1, 1]]);
+    }
+    cg.add(new THREE.Mesh(bake(horse), lam(0xc8bca8, null, { flatShading: true }))); cg.add(new THREE.Mesh(bake(poles), goldM));
+  }
+  const L1 = new THREE.PointLight(0xffb060, 1.8, 16, 1.2); L1.position.set(CVX, 3.2, 0); scene.add(L1);
+  // the big wheel, turning slowly in the dark
+  {
+    const WX = CVX + 13, WZ = -18, WY = 8.6;
+    for (const s of [-1, 1]) for (const t of [-1, 1]) addStatic(new THREE.BoxGeometry(.25, 9.6, .25), paintM, new V3(WX + t * 2.2, 4.4, WZ + s * .9), new THREE.Euler(0, 0, t * .26));
+    addBox(WX, 0, WZ, 6, .4, 2.4, steelDarkM, false, 1);
+    const wg = new THREE.Group(); wg.position.set(WX, WY, WZ); scene.add(wg); carnival.wheel = wg;
+    const parts = [[new THREE.TorusGeometry(7, .1, 5, 40), [0, 0, .6], [1, 1, 1]], [new THREE.TorusGeometry(7, .1, 5, 40), [0, 0, -.6], [1, 1, 1]], [new THREE.CylinderGeometry(.35, .35, 1.6, 8), [0, 0, 0], [1, 1, 1], [Math.PI / 2, 0, 0]]];
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; for (const z of [-.6, .6]) parts.push([new THREE.BoxGeometry(.08, 7, .08), [Math.cos(a) * 3.5, Math.sin(a) * 3.5, z], [1, 1, 1], [0, 0, a - Math.PI / 2]]); }
+    wg.add(new THREE.Mesh(bake(parts), paintM));
+    const bulbs = []; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; bulbs.push([new THREE.SphereGeometry(.07, 5, 4), [Math.cos(a) * 7, Math.sin(a) * 7, .72], [1, 1, 1]]); }
+    wg.add(new THREE.Mesh(bake(bulbs), glowM(0xffd27a)));
+    const cabG = bake([[new THREE.BoxGeometry(1, .7, 1), [0, -.9, 0], [1, 1, 1]], [new THREE.CylinderGeometry(.03, .03, .6, 4), [0, -.3, 0], [1, 1, 1]], [new THREE.ConeGeometry(.75, .35, 4), [0, -.38, 0], [1, 1, 1], [0, Math.PI / 4, 0]]]);
+    const cabMs = [lam(0x9a1a1e, null, { flatShading: true }), lam(0xd8b030, null, { flatShading: true }), lam(0x2a6a9a, null, { flatShading: true })];
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(cabG, cabMs[i % 3]); scene.add(m); carnival.cabins.push(m); }
+    carnival.wheelAt = new V3(WX, WY, WZ);
+    const L = new THREE.PointLight(0xffc070, 1.4, 18, 1.2); L.position.set(WX, 3, WZ + 3); scene.add(L);
+  }
+  // game booths along the back fence
+  for (const [i, x] of [-20, -12.5, -5].entries()) {
+    const z = -23.5, cols = [0x9a1a1e, 0x2a6a9a, 0xd8b030][i];
+    addBox(CVX + x, 0, z + 1, 4, 1.1, .8, woodM, false, 1);
+    addBox(CVX + x, 0, z - .8, 4, 2.9, .2, woodM, false, 1);
+    for (const s of [-1, 1]) addBox(CVX + x + s * 1.9, 0, z + 1.3, .12, 2.7, .12, woodM, true, 1);
+    addStatic(new THREE.BoxGeometry(4.4, .08, 2.4), stripeM, new V3(CVX + x, 2.85, z + .4), new THREE.Euler(.3, 0, 0));
+    for (let k = 0; k < 6; k++) addStatic(new THREE.CylinderGeometry(.05, .07, .28, 6), lam(cols, null, { flatShading: true }), new V3(CVX + x - 1.2 + k * .48, 1.24, z + 1.05));
+    for (let k = 0; k < 4; k++) addStatic(new THREE.CylinderGeometry(.22, .22, .03, 12), lam(k % 2 ? 0xd8ccb0 : 0x9a1a1e), new V3(CVX + x - 1.2 + k * .8, 2, z - .68), new THREE.Euler(Math.PI / 2, 0, 0));
+  }
+  // strings of bulbs from pole to pole, sagging
+  {
+    const polesAt = [[-6, 18], [6, 18], [-8, 6], [8, -4], [-6, -12], [4, -14], [-20, 2], [20, -8]];
+    for (const [x, z] of polesAt) { addBox(CVX + x, 0, z, .14, 4.4, .14, woodM, false, 1); }
+    const links = [[0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 5], [2, 6], [3, 7]], bulbCols = [glowM(0xffd27a), glowM(0xff5a4a), glowM(0x7ac8ff)], B = new THREE.SphereGeometry(.055, 5, 4);
+    let n = 0;
+    for (const [a, b] of links) {
+      const [x0, z0] = polesAt[a], [x1, z1] = polesAt[b], len = Math.hypot(x1 - x0, z1 - z0), k = Math.ceil(len / .9);
+      for (let i = 1; i < k; i++) { const t = i / k; addStatic(B, bulbCols[n++ % 3], new V3(CVX + x0 + (x1 - x0) * t, 4.3 - Math.sin(t * Math.PI) * .9, z0 + (z1 - z0) * t)); }
+    }
+  }
+  // the entrance arch, over the way back to the lobby
+  for (const s of [-1, 1]) addBox(CVX + s * 2.4, 0, 27.4, .4, 4.6, .4, stripeM, false, 1);
+  addBox(CVX, 4.6, 27.4, 5.2, .9, .3, woodM, true, 1);
+  carnival.archAt = new V3(CVX, 5.05, 27.22);
+  const L2 = new THREE.PointLight(0xff4a3a, 1.2, 14, 1.3); L2.position.set(CVX - 14, 3, 0); scene.add(L2);
+  for (let i = 0; i < 10; i++) { _n.set(0, 1, 0); splat(new V3(CVX + R(-20, 20), 0, R(-20, 20)), _n, R(.15, .4)); }
+}
+portal(CVX, 27.6, 'LOBBY', '#ffb020');
+function updateCarnival(dt) {
+  carnival.carousel.rotation.y += dt * .25;
+  carnival.wheel.rotation.z += dt * .06;
+  const W = carnival.wheelAt;
+  carnival.cabins.forEach((m, i) => { const a = carnival.wheel.rotation.z + i / 8 * Math.PI * 2; m.position.set(W.x + Math.cos(a) * 7, W.y + Math.sin(a) * 7, W.z); });
+}
+
+// ---------- THE CITY at x = 500: a block of dark buildings. Climb the fire escapes and cross the rooftops ----------
+const CTX = 500, CITY_SPAWN = new V3(CTX, 0, 26);
+{
+  const facadeTex = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#6e6660'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2500; i++) { const v = R(60, 140) | 0; g.fillStyle = rgba(v, v, v, R(.1, .3)); g.fillRect(R(0, w), R(0, h), R(1, 4), R(1, 4)); }
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      const x = c * 128 + 34, y = r * 128 + 26, lit = Math.random() < .3;
+      g.fillStyle = '#2e2c2c'; g.fillRect(x - 6, y - 6, 72, 88);
+      g.fillStyle = lit ? (Math.random() < .5 ? '#e8c070' : '#d8a050') : Math.random() < .5 ? '#101418' : '#1c2228'; g.fillRect(x, y, 60, 76);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x + 28, y, 4, 76); g.fillRect(x, y + 36, 60, 4);
+      if (!lit && Math.random() < .3) { g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(x, y + 76); g.lineTo(x + 60, y); g.lineTo(x + 60, y + 20); g.fill(); }
+    }
+    for (let i = 0; i < 8; i++) { const x = R(0, w), y0 = R(0, h * .5), l = R(60, 200), gr = g.createLinearGradient(0, y0, 0, y0 + l); gr.addColorStop(0, 'rgba(10,8,6,.5)'); gr.addColorStop(1, 'rgba(10,8,6,0)'); g.fillStyle = gr; g.fillRect(x, y0, R(4, 12), l); }
+  });
+  const asphaltTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#26272a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3000; i++) { const v = R(20, 80) | 0; g.fillStyle = rgba(v, v, v, R(.2, .5)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+    g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(20, 40); g.lineTo(80, 70); g.lineTo(90, 140); g.stroke();
+  });
+  const facadeM = lam(0xffffff, facadeTex), asphaltM = lam(0xffffff, asphaltTex), roofM = lam(0x4a4644, concreteTex), metalM = lam(0x6a6e72, metalTex), lineM = lam(0xc8b040);
+  const S = 30;
+  addBox(CTX, -1, 0, 2 * S + 4, 1, 2 * S + 4, asphaltM, false, 3);
+  // tall buildings all round the edge
+  for (const [x, z, w, d] of [[0, -S - 1, 2 * S + 4, 2], [0, S + 1, 2 * S + 4, 2], [-S - 1, 0, 2, 2 * S], [S + 1, 0, 2, 2 * S]]) addBox(CTX + x, 0, z, w, 16, d, facadeM, false, 6);
+  // the blocks: buildings to climb, and an empty plaza in the middle
+  const H = [[9, 9, 12], [5, 0, 7], [6, 10, 10]], CB = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const h = H[j][i]; if (!h) continue;
+    const x = CTX - 18 + i * 18, z = -18 + j * 18, w = 9.5, d = 9.5;
+    addBox(x, 0, z, w, h, d, facadeM, false, 6);
+    addBox(x, h, z, w, .02, d, roofM, true, 3);
+    for (const [px, pz, pw, pd] of [[0, -d / 2, w, .25], [0, d / 2, w, .25], [-w / 2, 0, .25, d], [w / 2, 0, .25, d]]) addBox(x + px, h, z + pz, pw, .45, pd, roofM, false, 2);
+    // a fire escape up the face that looks onto the street toward the spawn
+    const fz = z + d / 2 + .55;
+    for (let y = 1.4; y < h - .2; y += 1.5) { addBox(x + 2, y, fz, 2.6, .1, 1.1, metalM, false, 1); addBox(x + 2, y + .1, fz + .52, 2.6, .9, .04, metalM, true, 1); }
+    addBox(x + .65, 0, fz, .06, h, .06, metalM, true, 1); addBox(x + 3.35, 0, fz, .06, h, .06, metalM, true, 1);
+    // stuff on the roof
+    addBox(x - 2, h, z - 2, 1.6, .9, 1.2, metalM, false, 1);
+    if (h >= 12 || (i === 2 && j === 2)) { addBox(x + 2.5, h, z - 2.5, .1, 2.2, .1, metalM, false, 1); for (const s of [-1, 1]) for (const t of [-1, 1]) addBox(x + 2.5 + s * .8, h, z - 2.5 + t * .8, .12, 1.6, .12, metalM, true, 1); addStatic(new THREE.CylinderGeometry(1.1, 1.1, 1.8, 10), lam(0x6a4a32, plankTex), new V3(x + 2.5, h + 2.5, z - 2.5)); addStatic(new THREE.ConeGeometry(1.2, .7, 10), metalM, new V3(x + 2.5, h + 3.75, z - 2.5)); addCollider(x + 2.5, h + 1.6, z - 2.5, 2, 1.8, 2); }
+    CB.push({ x, z, h });
+  }
+  // a plank across from one roof to the next, if you dare
+  addBox(CTX - 9, 9, -18, 8.6, .12, .6, lam(0x8a6a4a, plankTex), false, 1);
+  addBox(CTX + 9, 10, 18, 8.6, .12, .6, lam(0x8a6a4a, plankTex), false, 1);
+  // lane lines and crossings
+  for (const z of [-27, -9, 9, 27]) for (let x = -28; x < 28; x += 3) addStatic(new THREE.PlaneGeometry(1.4, .14), lineM, new V3(CTX + x, .012, z), new THREE.Euler(-Math.PI / 2, 0, 0));
+  for (const x of [-27, -9, 9, 27]) for (let z = -28; z < 28; z += 3) addStatic(new THREE.PlaneGeometry(.14, 1.4), lineM, new V3(CTX + x, .012, z), new THREE.Euler(-Math.PI / 2, 0, 0));
+  // abandoned cars
+  const carMs = [0x6a1a1a, 0x1e3a5a, 0x8a8a84, 0x2a4a2a, 0xb08a30].map(c => lam(c, null, { flatShading: true })), glassM = lam(0x14181c), tyreM = lam(0x141414);
+  for (const [x, z, r, c] of [[-26.5, 4, 0, 0], [-8.5, -24, Math.PI / 2, 1], [9.5, 13, .2, 2], [26.5, -6, 0, 3], [-3, 27, Math.PI / 2, 4], [8.5, -12, -.1, 0]]) {
+    const cx = CTX + x, rot = new THREE.Euler(0, r, 0), sw = Math.abs(Math.sin(r)) > .5;
+    addStatic(new THREE.BoxGeometry(1.8, .7, 4.2), carMs[c], new V3(cx, .55, z), rot);
+    addStatic(new THREE.BoxGeometry(1.6, .55, 2.2), glassM, new V3(cx, 1.17, z), rot);
+    for (const s of [-1, 1]) for (const t of [-1.3, 1.3]) { const ox = sw ? t : s * .9, oz = sw ? s * .9 : t; addStatic(new THREE.CylinderGeometry(.32, .32, .25, 10), tyreM, new V3(cx + ox, .32, z + oz), new THREE.Euler(sw ? Math.PI / 2 : 0, 0, sw ? 0 : Math.PI / 2)); }
+    addCollider(cx, 0, z, sw ? 4.2 : 1.8, 1.45, sw ? 1.8 : 4.2);
+  }
+  // dumpsters, bins and a bus stop
+  addBox(CTX - 12, 0, 6.2, 2.2, 1.3, 1.2, lam(0x2a4a2a, metalTex), false, 1); addBox(CTX + 10, 0, -14, 2.2, 1.3, 1.2, lam(0x2a4a2a, metalTex), false, 1);
+  for (const [x, z] of [[-4.6, 23.6], [4.6, 23.6], [11.5, 4.5], [-11.5, -4.5]]) addBox(CTX + x, 0, z, .5, .9, .5, metalM, false, 1);
+  addBox(CTX + 9, 2.2, 24.2, 3.2, .1, 1.5, metalM, false, 1); addBox(CTX + 7.5, 0, 23.6, .08, 2.2, .08, metalM, true, 1); addBox(CTX + 10.5, 0, 23.6, .08, 2.2, .08, metalM, true, 1);
+  addBox(CTX + 9, 0, 24.6, 2.8, .45, .5, metalM, false, 1);
+  // street lamps
+  for (const [x, z, lit] of [[-9, 9, 1], [9, -9, 1], [9, 22, 1], [-22, -9, 1], [-9, -27, 0], [22, 9, 0]]) {
+    addBox(CTX + x, 0, z, .14, 4.4, .14, metalM, false, 1);
+    addStatic(new THREE.BoxGeometry(.5, .12, .25), glowM(lit ? 0xffb860 : 0x2a2620), new V3(CTX + x, 4.4, z));
+    if (lit) { const L = new THREE.PointLight(0xffa24a, 1.7, 18, 1.2); L.position.set(CTX + x, 4.1, z); scene.add(L); }
+  }
+  for (let i = 0; i < 10; i++) { _n.set(0, 1, 0); splat(new V3(CTX + R(-26, 26), 0, R(-26, 26)), _n, R(.15, .4)); }
+}
+portal(CTX, 29.6, 'LOBBY', '#ffb020');
+
+// ---------- THE DESERT at x = -500: a moonlit canyon of mesas, cacti and old bones ----------
+const DSX = -500, DESERT_SPAWN = new V3(DSX, 0, 26);
+{
+  const sandTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#9a8060'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const v = R(110, 200) | 0; g.fillStyle = rgba(v, v * .82 | 0, v * .6 | 0, R(.15, .4)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+    for (let y = 0; y < h; y += 16) { g.strokeStyle = 'rgba(70,50,30,.18)'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 20 + y) * 4); g.stroke(); }
+  });
+  const strataTex = canvasTex(64, 256, (g, w, h) => {
+    let y = 0; while (y < h) { const t = R(6, 26), v = R(.7, 1.05); g.fillStyle = `rgb(${150 * v | 0},${82 * v | 0},${52 * v | 0})`; g.fillRect(0, y, w, t); y += t; }
+    for (let i = 0; i < 400; i++) { g.fillStyle = rgba(0, 0, 0, R(.05, .2)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+  });
+  strataTex.repeat.set(3, 1);
+  const sandM = lam(0xffffff, sandTex), strataM = lam(0xffffff, strataTex, { flatShading: true }), cliffM = lam(0x8a5a40, stoneTex, { flatShading: true }), cactusM = lam(0x3a6a3a, null, { flatShading: true }), dryM = lam(0x7a6648, plankTex);
+  const S = 30, DG = new THREE.DodecahedronGeometry(1, 0);
+  addBox(DSX, -1, 0, 2 * S + 4, 1, 2 * S + 4, sandM, false, 4);
+  addCollider(DSX, 0, -S - .5, 2 * S + 2, 14, 1); addCollider(DSX, 0, S + .5, 2 * S + 2, 14, 1); addCollider(DSX - S - .5, 0, 0, 1, 14, 2 * S + 2); addCollider(DSX + S + .5, 0, 0, 1, 14, 2 * S + 2);
+  // canyon walls: big red rocks all the way round
+  for (let a = 0; a < 70; a++) {
+    const t = a / 70 * 4, side = Math.floor(t), f = (t - side) * 2 * S - S;
+    const [x, z] = side === 0 ? [f, -S - 1] : side === 1 ? [S + 1, f] : side === 2 ? [-f, S + 1] : [-S - 1, -f];
+    if (side === 2 && Math.abs(x) < 3.5) continue;
+    const s = R(2.5, 4.5); addStatic(DG, cliffM, new V3(DSX + x, s * .6, z), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(s, s * 1.4, s));
+  }
+  // mesas, with boulders piled up one side to climb
+  for (const [x, z, r, h] of [[-14, -12, 5, 6], [12, -16, 4, 4.5], [16, 8, 3.5, 7.5], [-18, 10, 3, 3.2]]) {
+    addStatic(new THREE.CylinderGeometry(r * .92, r, h, 7), strataM, new V3(DSX + x, h / 2, z)); addStatic(new THREE.CylinderGeometry(r * .92, r * .92, .05, 7), lam(0x9a7050, null, { flatShading: true }), new V3(DSX + x, h + .02, z));
+    addCollider(DSX + x, 0, z, r * 1.3, h, r * 1.3);
+    const n = Math.ceil(h / 1.2);
+    for (let i = 0; i < n; i++) { const step = (i + 1) * h / (n + 1), d = r + .8 + (n - i) * .9, a = .6; const bx = DSX + x + Math.cos(a) * d, bz = z + Math.sin(a) * d; addStatic(DG, cliffM, new V3(bx, step / 2, bz), new THREE.Euler(R(0, 3), R(0, 3), 0), new V3(1, step / 1.6, 1)); addCollider(bx, 0, bz, 1.4, step, 1.4); }
+  }
+  // saguaro cacti
+  const cap = new THREE.CapsuleGeometry(1, 1, 3, 7);
+  let placed = 0;
+  for (let tries = 0; tries < 300 && placed < 16; tries++) {
+    const x = R(-26, 26), z = R(-26, 24);
+    if (Math.hypot(x, z - 25) < 6 || Math.hypot(x + 14, z + 12) < 7 || Math.hypot(x - 12, z + 16) < 6 || Math.hypot(x - 16, z - 8) < 6 || Math.hypot(x + 18, z - 10) < 5 || Math.hypot(x - 6, z - 4) < 7) continue;
+    placed++; const h = R(1.6, 3.2), cx = DSX + x;
+    addStatic(cap, cactusM, new V3(cx, h / 2, z), null, new V3(.2, h / 2 - .2, .2)); addCollider(cx, 0, z, .4, h, .4);
+    for (const s of [-1, 1]) if (Math.random() < .7) { const ay = h * R(.35, .6), al = R(.5, .9); addStatic(cap, cactusM, new V3(cx + s * .38, ay, z), new THREE.Euler(0, 0, Math.PI / 2), new V3(.13, .2, .13)); addStatic(cap, cactusM, new V3(cx + s * .55, ay + al / 2, z), null, new V3(.14, al / 2, .14)); }
+  }
+  // a huge old ribcage half sunk in the sand
+  {
+    const bx = DSX + 6, bz = 4;
+    for (let i = 0; i < 7; i++) { const z = bz - 3 + i, r = 2.4 - Math.abs(i - 3) * .22; addStatic(new THREE.TorusGeometry(r, .1, 5, 16, Math.PI), boneM, new V3(bx, 0, z)); }
+    for (let i = 0; i < 12; i++) addStatic(new THREE.SphereGeometry(.2, 6, 5), boneM, new V3(bx, 2.3 - Math.abs(i - 5.5) * .05, bz - 3.6 + i * .6), null, new V3(1, .8, 1.3));
+    addStatic(new THREE.SphereGeometry(.8, 7, 6), boneM, new V3(bx + .4, .5, bz - 5), new THREE.Euler(.3, .4, 0), new V3(1, .7, 1.4));
+    for (const s of [-1, 1]) addStatic(new THREE.ConeGeometry(.12, 1.2, 5), boneM, new V3(bx + .4 + s * .55, 1.1, bz - 5.2), new THREE.Euler(-.4, 0, s * .5));
+    addCollider(bx, 2.1, bz, 1, .4, 7.2);
+  }
+  // a broken wagon, a campfire and a sign
+  addStatic(new THREE.BoxGeometry(2, .8, 3.4), dryM, new V3(DSX - 4, .7, -2), new THREE.Euler(0, .4, .2)); addCollider(DSX - 4, 0, -2, 2.6, 1.1, 3.4);
+  for (const [ox, oz] of [[-1.1, -1], [1, -1.2], [-1, 1.2]]) addStatic(new THREE.TorusGeometry(.5, .06, 4, 10), dryM, new V3(DSX - 4 + ox, .45, -2 + oz), new THREE.Euler(0, Math.PI / 2 + .4, 0));
+  for (let i = 0; i < 6; i++) addStatic(new THREE.CylinderGeometry(.08, .1, .8, 5), dryM, new V3(DSX + 2 + Math.cos(i) * .45, .08, 15 + Math.sin(i) * .45), new THREE.Euler(Math.PI / 2, 0, i));
+  lantern(DSX + 2, .45, 15, false);
+  for (const s of [-1, 1]) addBox(DSX + 7 + s * .5, 0, 20, .12, 1.6, .12, dryM, false, 1);
+  addBox(DSX + 7, 1.1, 20, 1.6, .5, .08, dryM, false, 1);
+  const L = new THREE.PointLight(0xffb070, .9, 26, 1.1); L.position.set(DSX - 6, 5, 6); scene.add(L);
+  for (let i = 0; i < 8; i++) { _n.set(0, 1, 0); splat(new V3(DSX + R(-24, 24), 0, R(-24, 24)), _n, R(.15, .4)); }
+}
+portal(DSX, 29.6, 'LOBBY', '#ffb020');
 function buildHospSigns() {
   for (const t of HOSP_SIGNS) sign(256, 64, 1.3, new V3(t.x, 3.05, t.z), t.rot, (g, w, h) => {
     g.fillStyle = '#e8e4d8'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(80,60,30,.35)'; g.fillRect(0, h - 10, w, 10);
@@ -2130,12 +2387,13 @@ function addDebris(obj, vel, r) {
   if (debris.length > 110) { const i = debris.findIndex(x => !x.held && !x.keep); if (i >= 0) { scene.remove(debris[i].obj); debris.splice(i, 1); } }
   return d;
 }
-const zoneKey = x => x > 350 ? 'snow' : x > 250 ? 'butcher' : x > 150 ? 'caves' : x > 50 ? 'jungle' : x < -250 ? 'hospital' : x < -150 ? 'mall' : x < -50 ? 'pit' : 'lobby';
+const zoneKey = x => x > 450 ? 'city' : x < -450 ? 'desert' : x < -350 ? 'carnival' : x > 350 ? 'snow' : x > 250 ? 'butcher' : x > 150 ? 'caves' : x > 50 ? 'jungle' : x < -250 ? 'hospital' : x < -150 ? 'mall' : x < -50 ? 'pit' : 'lobby';
 function zoneOf(x) {
   const k = zoneKey(x);
   return k === 'caves' ? { x0: CX - 13, x1: CX + 13, z0: -12.5, z1: 12, k } : k === 'jungle' ? { x0: AX - 29, x1: AX + 29, z0: -29, z1: 29, k }
     : k === 'mall' ? { x0: MLX - 18.5, x1: MLX + 18.5, z0: -6.4, z1: 6.4, k } : k === 'butcher' ? { x0: BX - 13.5, x1: BX + 5.5, z0: -9.5, z1: 10.5, k }
-    : k === 'hospital' ? { x0: HX - 17.3, x1: HX + 17.3, z0: -9.4, z1: 9.4, k } : k === 'snow' ? { x0: SX - 27, x1: SX + 27, z0: -27, z1: 24, k } : { x0: -6.3, x1: 6.3, z0: -6.3, z1: 6.3, k };
+    : k === 'hospital' ? { x0: HX - 17.3, x1: HX + 17.3, z0: -9.4, z1: 9.4, k } : k === 'snow' ? { x0: SX - 27, x1: SX + 27, z0: -27, z1: 24, k }
+    : k === 'carnival' ? { x0: CVX - 25, x1: CVX + 25, z0: -21, z1: 22, k } : k === 'city' ? { x0: CTX - 28, x1: CTX + 28, z0: -28, z1: 28, k } : k === 'desert' ? { x0: DSX - 26, x1: DSX + 26, z0: -26, z1: 24, k } : { x0: -6.3, x1: 6.3, z0: -6.3, z1: 6.3, k };
 }
 const DUMMY_SPOTS = [[3.5, -3.5], [5, -.5], [3.8, 2.5]];
 for (const [x, z] of DUMMY_SPOTS) { const n = makeNPC(x, z, true); n.g.rotation.y = -Math.PI / 2 - .3; }
@@ -2152,6 +2410,7 @@ function spawnZoneNPC(cx) {
 }
 for (let i = 0; i < 6; i++) { spawnZoneNPC(CX); spawnZoneNPC(MLX); }
 for (let i = 0; i < 5; i++) { spawnZoneNPC(BX); spawnZoneNPC(HX); spawnZoneNPC(SX); spawnZoneNPC(SX); }
+for (let i = 0; i < 6; i++) { spawnZoneNPC(CVX); spawnZoneNPC(CTX); spawnZoneNPC(DSX); }
 // warning heads on spikes beside the lobby portal in the jungle
 for (const s of [-1, 1]) {
   const x = AX + s * 2.4, z = 31.2;
@@ -3032,6 +3291,9 @@ function updateNPCs(dt) {
     if (inZ('butcher') < 5) spawnZoneNPC(BX);
     if (inZ('hospital') < 5) spawnZoneNPC(HX);
     if (inZ('snow') < 9) spawnZoneNPC(SX);
+    if (inZ('carnival') < 6) spawnZoneNPC(CVX);
+    if (inZ('city') < 6) spawnZoneNPC(CTX);
+    if (inZ('desert') < 6) spawnZoneNPC(DSX);
     const dead = npcs.filter(n => !n.alive);
     if (dead.length > 18) removeNPC(dead[0]);
     for (const [x, z] of DUMMY_SPOTS) {
@@ -3147,13 +3409,18 @@ function checkZones() {
   if (Math.abs(HEAD.x - 5.35) < 1.2 && HEAD.z < -6.3 && HEAD.z > -7.4 && HEAD.y < 4) { teleport(MALL_SPAWN, 0); showMsg('THE MALL. Closed for good. Take the escalators to the top floor.', 4.5); return; }
   if (Math.abs(HEAD.x - CX) < 1.2 && HEAD.z > 13.8 && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - MLX) < 1.2 && HEAD.z > 11.9 && HEAD.y < 3.4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
-  if (HEAD.z < HALL_BACK + .95 && HEAD.y < 4 && Math.abs(HEAD.x) < 12) for (const hp of HALL_PORTALS) if (Math.abs(HEAD.x - hp.x) < 1.2) {
+  if (HEAD.z < -7.3 && HEAD.y < 4 && Math.abs(HEAD.x) < 12) for (const hp of HALL_PORTALS) {
+    const dx = HEAD.x - hp.x, dz = HEAD.z - hp.z, along = dx * hp.nx + dz * hp.nz, lat = Math.abs(dx * hp.nz - dz * hp.nx);
+    if (lat > 1.2 || along > .65 || along < -.6) continue;
     if (hp.label === 'BUTCHER') { teleport(BUTCHER_SPAWN, 0); showMsg('THE BUTCHER. Meat on every hook. Climb the steps to the catwalk.', 4.5); }
     else if (hp.label === 'HOSPITAL') { teleport(HOSPITAL_SPAWN, 0); showMsg('THE HOSPITAL. Nobody got better here. Whatever you see down the corridor, don\'t stare at it.', 5); }
-    else { teleport(SNOW_SPAWN, 0); showMsg('THE SNOW. Cold, dark pines. Blood shows up nicely out here.', 4.5); }
+    else if (hp.label === 'SNOW') { teleport(SNOW_SPAWN, 0); showMsg('THE SNOW. Cold, dark pines. Blood shows up nicely out here.', 4.5); }
+    else if (hp.label === 'CARNIVAL') { teleport(CARNIVAL_SPAWN, 0); showMsg('THE CARNIVAL. The rides still turn. Nobody is running them.', 4.5); }
+    else if (hp.label === 'CITY') { teleport(CITY_SPAWN, Math.PI / 2); showMsg('THE CITY. Climb the fire escapes and cross the rooftops on the planks.', 4.5); }
+    else { teleport(DESERT_SPAWN, 0); showMsg('THE DESERT. Climb the boulders up the mesas. Mind the cacti.', 4.5); }
     return;
   }
-  if ((Math.abs(HEAD.x - BX) < 1.2 && HEAD.z > 11.3 || Math.abs(HEAD.x - HX - 3) < 1.2 && HEAD.z > 9.3 || Math.abs(HEAD.x - SX) < 1.2 && HEAD.z > 28.9) && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
+  if ((Math.abs(HEAD.x - BX) < 1.2 && HEAD.z > 11.3 || Math.abs(HEAD.x - HX - 3) < 1.2 && HEAD.z > 9.3 || Math.abs(HEAD.x - SX) < 1.2 && HEAD.z > 28.9 || Math.abs(HEAD.x - CVX) < 1.2 && HEAD.z > 26.9 || Math.abs(HEAD.x - CTX) < 1.2 && HEAD.z > 28.9 || Math.abs(HEAD.x - DSX) < 1.2 && HEAD.z > 28.9) && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - MX) < 1.2 && HEAD.z > 18.8 && HEAD.y < 5) { setMonster(false, true); teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - 4.2) < 1.2 && HEAD.z > 6.3 && HEAD.y < 4) {
     if (pitOpen()) { teleport(PIT_SPAWN, 0); showMsg('THE PIT. One of you becomes the giant MONSTER. The monster destroys. Everyone else survives.', 5); return; }
@@ -3189,7 +3456,7 @@ function updateZoneLights() {
   }
   const z = zoneKey(HEAD.x), lz = z === 'lobby' && HEAD.z < -7.5 ? 'hall' : z;
   if (lz !== lightPool.zone) { lightPool.zone = lz; for (const o of zoneOnly) o.visible = o.userData.zone === z;
-    camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : z === 'snow' ? 52 : z === 'hospital' ? 38 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zones.includes(lz)); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
+    camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : z === 'snow' ? 52 : z === 'hospital' ? 38 : z === 'carnival' ? 55 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zones.includes(lz)); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
   for (const P of lightPool) { const L = P.userData.src; if (!L) continue; P.position.copy(L.position); P.color.copy(L.color); P.intensity = L.intensity; P.distance = L.distance; P.decay = L.decay; }
 }
 let menuYaw = 0;
@@ -3207,7 +3474,7 @@ function loop() {
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
   updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateMusic(dt);
-  if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt);
+  if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt); else if (zoneKey(HEAD.x) === 'carnival') updateCarnival(dt);
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
   renderer.render(scene, camera);
@@ -4221,7 +4488,7 @@ function buildMallSigns() {
 }
 let built = false;
 function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(6.98, 2.45, -4.25), -Math.PI / 2, drawQuestBoard); }
-const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); for (const p of portals) drawPortal(p, 0); };
+const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); sign(512, 96, 5, carnival.archAt, Math.PI, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd27a'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('★ FUN FAIR ★', w / 2, 68); }); for (const p of portals) drawPortal(p, 0); };
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('80px "Rubik Wet Paint"'), document.fonts.load('600 40px Rubik'), document.fonts.load('800 40px Rubik')]).then(build, build);
 setTimeout(build, 2500);
 
