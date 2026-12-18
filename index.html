@@ -177,6 +177,7 @@ const moon = new THREE.DirectionalLight(0xa8bcff, .75); moon.position.set(40, 60
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---------- textures ----------
+function furLam(c) { return new THREE.MeshLambertMaterial({ color: c, flatShading: true }); }
 function canvasTex(w, h, draw, opts = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -188,14 +189,6 @@ function canvasTex(w, h, draw, opts = {}) {
 const rgba = (r, g, b, a) => `rgba(${r},${g},${b},${a})`;
 function blot(g, x, y, r, col) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
 function tiled(g, w, h, fn) { for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } }
-const furTex = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2600; i++) {
-    const x = Math.random() * w, y = Math.random() * h, l = R(5, 12), a = R(-.5, .5) + Math.PI / 2, v = Math.random() < .5 ? 255 : 0;
-    g.strokeStyle = rgba(v, v, v, R(.08, .25)); g.lineWidth = R(1, 2);
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
-  }
-});
 const plankTex = canvasTex(512, 512, (g, w, h) => {
   for (let r = 0; r < 8; r++) {
     const base = R(38, 58);
@@ -1752,28 +1745,35 @@ function updateSnow(dt) {
 }
 
 // ---------- monkes ----------
-const FUR = [0x5a3a24, 0x4a3020, 0x3e2a1c, 0x5c4630, 0x2f2620];
-const SKIN = 0x6e5446, STUMP = 0x8c0a12;
+const FUR = [0x5e3c26, 0x4c3222, 0x3a2a20, 0x6a5038, 0x2e2826];
+const SKIN = 0x8a6a58, STUMP = 0x8c0a12;
 const lo = new THREE.SphereGeometry(1, 8, 6), sph = new THREE.SphereGeometry(1, 14, 10);
 function bake(spec) { // spec: [geo, pos, scale, rot] -> merged geometry
-  return mergeGeos(spec.map(([geo, p, s, r]) => { const g = geo.toNonIndexed(); g.applyMatrix4(new THREE.Matrix4().compose(new V3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r || [0, 0, 0]))), new V3(...s))); return g; }));
+  return mergeGeos(spec.map(([geo, p, s, r]) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(new THREE.Matrix4().compose(new V3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r || [0, 0, 0]))), new V3(...s))); return g; }));
 }
+// low-poly, flat-shaded monkes: faceted blobs read cleanly in VR and are cheap to draw
+const ico = new THREE.IcosahedronGeometry(1, 1);
 const G = {
-  headFur: bake([[sph, [0, 0, 0], [.19, .18, .18]], [sph, [0, .06, .125], [.17, .05, .07]], [lo, [0, .12, -.02], [.12, .07, .12]]]),
-  headSkin: bake([[sph, [0, -.015, .12], [.14, .12, .08]], [sph, [0, -.075, .16], [.1, .065, .07]], [lo, [-.18, .01, 0], [.035, .055, .025]], [lo, [.18, .01, 0], [.035, .055, .025]]]),
-  headDark: bake([[lo, [-.055, .02, .175], [.042, .036, .022]], [lo, [.055, .02, .175], [.042, .036, .022]], [lo, [-.024, -.06, .222], [.013, .009, .01]], [lo, [.024, -.06, .222], [.013, .009, .01]]]),
-  eyes: bake([[lo, [-.055, .018, .187], [.024, .024, .016]], [lo, [.055, .018, .187], [.024, .024, .016]]]),
-  pupils: bake([[lo, [-.055, .018, .201], [.009, .011, .005]], [lo, [.055, .018, .201], [.009, .011, .005]]]),
-  torsoFur: bake([[sph, [0, 0, 0], [.27, .31, .21]], [sph, [-.21, .16, 0], [.13, .12, .13]], [sph, [.21, .16, 0], [.13, .12, .13]], [lo, [0, -.24, 0], [.22, .1, .17]]]),
-  torsoSkin: bake([[sph, [0, -.03, .15], [.17, .2, .075]]]),
-  arm: (() => { const c = new THREE.CapsuleGeometry(.065, .36, 3, 8); c.translate(0, -.245, 0); return bake([[c, [0, 0, 0], [1, 1, 1]]]); })(),
-  hand: bake([[sph, [0, -.5, .02], [.075, .055, .085]], [lo, [0, -.53, .08], [.06, .03, .04]]]),
+  // a round skull with a heavy brow and a little crest
+  headFur: bake([[ico, [0, .02, -.03], [.19, .18, .18]], [ico, [0, .085, .1], [.17, .045, .07]], [lo, [0, .15, -.05], [.1, .05, .11]], [ico, [0, -.07, -.06], [.15, .1, .13]]]),
+  // a flat face plate, a wide muzzle and ears
+  headSkin: bake([[ico, [0, .01, .11], [.145, .11, .075]], [ico, [0, -.075, .14], [.12, .07, .08]], [lo, [-.185, .02, 0], [.035, .055, .03]], [lo, [.185, .02, 0], [.035, .055, .03]]]),
+  headDark: bake([[lo, [-.06, .035, .165], [.05, .042, .02]], [lo, [.06, .035, .165], [.05, .042, .02]], [lo, [-.026, -.055, .214], [.016, .011, .01]], [lo, [.026, -.055, .214], [.016, .011, .01]]]),
+  eyes: bake([[ico, [-.06, .033, .18], [.032, .032, .018]], [ico, [.06, .033, .18], [.032, .032, .018]]]),
+  pupils: bake([[lo, [-.06, .033, .197], [.014, .017, .006]], [lo, [.06, .033, .197], [.014, .017, .006]]]),
+  // a big barrel chest, huge shoulders and a hump of back, narrowing to the hips
+  torsoFur: bake([[ico, [0, .06, -.01], [.29, .27, .22]], [ico, [0, -.17, 0], [.23, .15, .19]], [ico, [-.2, .17, -.01], [.15, .13, .15]], [ico, [.2, .17, -.01], [.15, .13, .15]], [ico, [0, .16, -.09], [.22, .15, .15]]]),
+  torsoSkin: bake([[ico, [0, -.02, .155], [.17, .2, .065]]]),
+  // long, thick arms: the forearm is the beefy part
+  arm: bake([[ico, [0, -.11, 0], [.075, .14, .075]], [ico, [0, -.33, .01], [.09, .16, .09]]]),
+  // a big knuckly fist
+  hand: bake([[ico, [0, -.5, .015], [.085, .065, .095]], [lo, [-.045, -.54, .07], [.026, .028, .03]], [lo, [-.015, -.55, .078], [.026, .028, .03]], [lo, [.015, -.55, .078], [.026, .028, .03]], [lo, [.045, -.54, .07], [.026, .028, .03]], [lo, [.075, -.5, .05], [.024, .03, .028]]]),
   mouth: bake([[lo, [0, 0, 0], [.05, 1, .02]]]),
   shadow: new THREE.PlaneGeometry(.9, .9).rotateX(-Math.PI / 2),
 };
-const skinM = lam(SKIN), darkM = lam(0x120808), eyeM = new THREE.MeshPhongMaterial({ color: 0xd8cfa8, shininess: 120, specular: 0x888888 }), mouthM = lam(0x2a0306);
+const skinM = lam(SKIN, null, { flatShading: true }), darkM = lam(0x120808), eyeM = new THREE.MeshPhongMaterial({ color: 0xd8cfa8, shininess: 120, specular: 0x888888 }), mouthM = lam(0x2a0306);
 const shadowM = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: shadowTex, transparent: true, depthWrite: false });
-const furMs = FUR.map(c => lam(c, furTex));
+const furMs = FUR.map(c => furLam(c));
 function monkeHead(furM) {
   const g = new THREE.Group();
   for (const [geo, m] of [[G.headFur, furM], [G.headSkin, skinM], [G.headDark, darkM], [G.eyes, eyeM], [G.pupils, darkM]]) g.add(new THREE.Mesh(geo, m));
@@ -2165,7 +2165,7 @@ for (let i = 0; i < 10; i++) { const wall = i % 3; const p = wall === 0 ? new V3
 for (let i = 0; i < 6; i++) { _n.set(0, 1, 0); splat(new V3(R(-6, 6), 0, R(-6, 6)), _n, R(.15, .4)); }
 
 // ---------- player ----------
-const PFURM = lam(0x2c2a2e, furTex);
+const PFURM = furLam(0x2c2a2e);
 const self = { head: true, deadT: 0, vel: new V3(), grounded: false, knock: new V3(), S: 1, monster: false };
 const hands = {};
 // finger bones: a capsule that starts at its joint and points down -z
@@ -2186,7 +2186,7 @@ function mkFinger(m, x, l1, l2, r, nailM) {
 }
 function mkHand(side) {
   const s = side === 'left' ? -1 : 1;
-  const m = lam(0x3b3330), nailM = lam(0x2a2220);
+  const m = lam(0x4a3e38, null, { flatShading: true }), nailM = lam(0x2a2220, null, { flatShading: true });
   const vis = new THREE.Group();
   vis.add(new THREE.Mesh(HAND_G.palm, m));
   const fingers = FINGERS.map(([x, l1, l2, r]) => { const f = mkFinger(m, x * s, l1, l2, r, nailM); vis.add(f.k); return f; });
@@ -3216,7 +3216,7 @@ renderer.setAnimationLoop(loop);
 
 // ---------- multiplayer (claude.ai room: everyone with this page open) ----------
 const net = { room: null, me: null, peers: new Map(), sendT: 0, color: Math.floor(Math.random() * FUR.length), hp: 8, lastHitBy: null };
-const MP_FUR = FUR.map(c => lam(c, furTex));
+const MP_FUR = FUR.map(c => furLam(c));
 const r3 = v => Math.round(v * 1000) / 1000;
 function mkRemote(peer) {
   const rp = { peer, c: 0, S: 1, mon: false, fc: -1, hatId: '', gloveC: new THREE.Color(0x3b3330), root: new THREE.Group(), alive: false, hd: true, la: true, ra: true, seen: 0,
@@ -3483,7 +3483,7 @@ function drawNetHud() {
 
 // ---------- BE THE MONSTER: in the pit, one player grows into a giant monke that kills with one hit ----------
 const MON_S = 2;
-const monFurM = lam(0x2e2224, furTex), monEyeM = new THREE.MeshBasicMaterial({ color: 0xff2010, toneMapped: false, fog: false });
+const monFurM = furLam(0x2e2224), monEyeM = new THREE.MeshBasicMaterial({ color: 0xff2010, toneMapped: false, fog: false });
 const hornM = lam(0xd8cfb8), MONC = new THREE.Color(0x1d1416);
 function mkHorns() {
   const g = new THREE.Group();
@@ -3622,7 +3622,7 @@ function makeHat(id) {
 }
 // put a hat, fur and hand colour on an avatar made by mkRemote
 const furMatCache = {};
-const furMatFor = hex => furMatCache[hex] || (furMatCache[hex] = lam(hex, furTex));
+const furMatFor = hex => furMatCache[hex] || (furMatCache[hex] = furLam(hex));
 function dressRemote(rp, hat, fur, glove) {
   if (rp.hatId !== hat) {
     if (rp.hatG) rp.headG.remove(rp.hatG);
@@ -3646,7 +3646,7 @@ function buildShopPedestals() {
     addBox(sl.x, 1, sl.z, .62, .05, .62, topM, true, 1);
     let show;
     if (it.kind === 'hat') { show = makeHat(it.id); show.scale.setScalar(1.8); show.position.y = -.35; const w = new THREE.Group(); w.add(show); show = w; }
-    else if (it.kind === 'fur') { show = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), lam(it.c, furTex)); }
+    else if (it.kind === 'fur') { show = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), furLam(it.c)); }
     else { const h = mkHand('right'); scene.remove(h.arm); scene.remove(h.vis); h.m.color.setHex(it.c); poseHand(h, .15); show = h.vis; show.scale.setScalar(2.2); show.rotation.x = -1.2; const w = new THREE.Group(); w.add(show); show = w; }
     show.position.set(sl.x, 1.45, sl.z); scene.add(show);
     shopSlots.push({ it, obj: show, pos: new V3(sl.x, 1.45, sl.z), z: sl.z });
@@ -4242,7 +4242,7 @@ const hemiL = scene.children.find(o => o.isHemisphereLight);
 const hospTubes = flickers.filter(f => f.tube && f.L.position.x < -250);
 // the Watcher: a tall, thin monke with red eyes. It stands where you'll see it, and it is never there when you get close.
 const watcher = (() => {
-  const g = new THREE.Group(), furM = lam(0x171212, furTex);
+  const g = new THREE.Group(), furM = furLam(0x171212);
   const lim = (r, len, x, y, z, rz = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * .8, r, len, 6), furM); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); };
   for (const s of [-1, 1]) { lim(.06, 1, s * .11, .5, 0); lim(.045, 1.15, s * .27, 1.02, .03, s * .08); }
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), furM); body.scale.set(.26, .42, .18); body.position.y = 1.28; g.add(body);
