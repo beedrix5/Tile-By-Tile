@@ -813,8 +813,48 @@ function drawPortal(p, time) {
   g.save(); g.translate(w / 2, h / 2);
   for (let i = 0; i < 14; i++) { const r = ((time * 50 + i * 26) % 360); g.rotate(.4); g.strokeStyle = p.color; g.globalAlpha = (1 - r / 360) * .9; g.lineWidth = 6 + r / 30; g.beginPath(); g.ellipse(0, 0, r * .42, r * .62, 0, 0, 4.5); g.stroke(); }
   g.restore();
-  g.globalAlpha = 1; g.fillStyle = '#efe6d2'; g.font = '46px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText(p.label, w / 2, h / 2 + 16);
+  g.globalAlpha = 1;
+  // a picture of what's on the other side, bobbing gently in the swirl
+  g.save(); g.translate(w / 2, h / 2 - 48 + Math.sin(time * 2) * 5); drawPortalIcon(g, p.label, time); g.restore();
+  g.globalAlpha = 1; g.fillStyle = '#efe6d2'; g.font = '46px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText(p.label, w / 2, h / 2 + 96);
   p.tex.needsUpdate = true;
+}
+function drawPortalIcon(g, label, t) {
+  const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+  const circ = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const drip = (x, y, len, c) => { g.fillStyle = c; g.fillRect(x - 3, y, 6, len); circ(x, y + len, 5, c); };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (label === 'JUNGLE') {            // a tree
+    poly([[-9, 66], [9, 66], [6, 10], [-6, 10]], '#6a4422');
+    circ(0, -14, 36, '#3f8a38'); circ(-26, 8, 26, '#367a31'); circ(26, 8, 26, '#367a31'); circ(-4, -40, 26, '#4fa244'); circ(12, -6, 18, '#5cb350');
+  } else if (label === 'CAVES') {      // a pickaxe
+    g.save(); g.rotate(-.6);
+    g.fillStyle = '#7a4a28'; g.fillRect(-7, -36, 14, 104);
+    g.strokeStyle = '#c8ccd4'; g.lineWidth = 15; g.beginPath(); g.moveTo(-58, -6); g.quadraticCurveTo(0, -60, 58, -6); g.stroke();
+    g.fillStyle = '#9aa0aa'; g.fillRect(-12, -44, 24, 18);
+    g.restore();
+  } else if (label === 'MALL') {       // a bloody shopping bag
+    g.strokeStyle = '#d8ccb4'; g.lineWidth = 7; g.beginPath(); g.arc(0, -30, 20, Math.PI, 0); g.stroke();
+    poly([[-42, -30], [42, -30], [50, 60], [-50, 60]], '#e8dcc2');
+    poly([[-42, -30], [42, -30], [43, -20], [-43, -20]], '#c8b898');
+    circ(-14, 12, 20, '#8a0410'); circ(10, 26, 14, '#8a0410'); circ(22, -2, 9, '#8a0410'); circ(-30, 34, 7, '#8a0410');
+    drip(-20, 26, 30 + Math.sin(t * 1.5) * 4, '#8a0410'); drip(12, 36, 36, '#8a0410'); drip(-2, 30, 18, '#8a0410');
+  } else if (label === 'LOBBY') {      // the lantern-lit cabin
+    poly([[-56, -6], [0, -52], [56, -6]], '#4a2e18');
+    poly([[-44, -8], [44, -8], [44, 58], [-44, 58]], '#7a5030');
+    g.fillStyle = '#5a3a20'; for (let y = 4; y < 58; y += 12) g.fillRect(-44, y, 88, 3);
+    poly([[-10, 58], [10, 58], [10, 22], [-10, 22]], '#2a1a0e');
+    circ(28, 18, 10, `rgba(255,${180 + Math.sin(t * 9) * 30 | 0},70,1)`); circ(-28, 18, 10, '#ffb347');
+  } else if (label === 'LOCKED') {     // a padlock
+    g.strokeStyle = '#9aa0aa'; g.lineWidth = 12; g.beginPath(); g.arc(0, -10, 28, Math.PI, 0); g.lineTo(28, 8); g.moveTo(-28, -10); g.lineTo(-28, 8); g.stroke();
+    poly([[-44, 6], [44, 6], [44, 66], [-44, 66]], '#c8a030');
+    circ(0, 28, 9, '#2a1a0e'); g.fillStyle = '#2a1a0e'; g.fillRect(-4, 28, 8, 22);
+  } else if (label === 'MONSTER') {    // the monster's face
+    circ(0, 0, 54, '#2e2224');
+    circ(-20, -10, 10, '#ff2010'); circ(20, -10, 10, '#ff2010');
+    g.fillStyle = '#efe6d2'; for (let i = -3; i <= 3; i++) poly([[i * 10 - 5, 22], [i * 10 + 5, 22], [i * 10, 40 + (i % 2 ? 0 : 8)]], '#efe6d2');
+    drip(-12, 42, 14 + Math.sin(t * 2) * 4, '#8a0410');
+  }
 }
 // heal pad
 const healTex = canvasTex(256, 256, (g, w, h) => { blot(g, 128, 128, 128, 'rgba(60,255,140,.9)'); g.fillStyle = '#e8fff0'; g.fillRect(108, 58, 40, 140); g.fillRect(58, 108, 140, 40); }, {});
