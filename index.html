@@ -25,6 +25,20 @@ button{font:800 18px Rubik,sans-serif;min-height:52px;padding:0 26px;border-radi
 button.vr{background:var(--blood);color:var(--night);box-shadow:0 4px 0 var(--clot)}
 button:not(.vr){box-shadow:0 4px 0 #8a7e6a}
 button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
+#menuBtn{position:fixed;right:12px;top:48px;z-index:30;min-height:44px;width:48px;padding:0;font-size:22px;line-height:1;background:rgba(8,12,10,.8);color:var(--bone);box-shadow:none;border:2px solid var(--blood)}
+#netMenu{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:16px}
+#netMenu[hidden]{display:none}
+#netMenu .box{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--night);color:var(--bone);border:2px solid var(--blood);border-radius:14px;padding:22px;font:16px/1.5 Rubik,sans-serif}
+#netMenu h2{margin:0 0 6px;font-size:26px;color:var(--blood)}
+#netMenu .code{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:12px;border-radius:10px;background:rgba(227,185,31,.1)}
+#netMenu .code b{font-size:30px;letter-spacing:.04em;color:var(--glow);overflow-wrap:anywhere;flex:1}
+#netMenu form{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+#netMenu label{flex-basis:100%;font-weight:700}
+#netMenu input{flex:1;min-width:8em;font:600 17px Rubik,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--bone);background:transparent;color:var(--bone)}
+#netMenu .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#netMenu button{min-height:44px;font-size:16px;padding:0 18px}
+#netMenu .small{font-size:14px;opacity:.85;margin:10px 0 0}
+#netMenu a{color:var(--glow)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
 .cols h2{font-size:15px;font-weight:800;margin:0 0 6px;color:var(--glow)}
 .cols li::marker{color:var(--blood)}
@@ -89,7 +103,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>In water, hold Space to swim up and C to dive.</li>
-          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
+          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. Tab opens the online menu: see your room code or type in a friend's. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
     </div>
@@ -98,11 +112,28 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
     <p class="note">Music: "Nocturnal" by Holizna and "Creepy Ambient Loop" by epb9000. Sounds: rubberduck's CC0 creature and splash packs and TokyoGeisha's "58 Random Sound Effects". All CC0, from OpenGameArt.org.</p>
   </div>
 </div>
+<button id="menuBtn" hidden aria-label="Online menu" title="Online menu (Tab)">&#9776;</button>
+<div id="netMenu" hidden role="dialog" aria-modal="true" aria-labelledby="nmTitle">
+  <div class="box">
+    <h2 id="nmTitle">Online</h2>
+    <p id="nmStatus" style="margin:0"></p>
+    <div id="nmCodes">
+      <div class="code"><span style="flex-basis:100%;font-weight:700">Your room code</span><b id="nmCode"></b><button id="nmCopy" type="button">Copy</button></div>
+      <form id="nmJoin"><label for="nmIn">Enter a code to join</label><input id="nmIn" maxlength="32" autocomplete="off" spellcheck="false" placeholder="e.g. monkefight"><button type="submit">Join</button></form>
+      <div class="row"><button id="nmNew" type="button">Make a private code</button></div>
+      <p class="small">Give your code to a friend. Everyone who joins the same code plays together, wherever they are. "main" is the public room.</p>
+      <p class="small" id="nmNet"></p>
+    </div>
+    <p class="small" id="nmArt" hidden>You're playing on Claude Artifacts, so there are no room codes here: everyone with this page open on claude.ai plays together. To play with friends using codes, use the GitHub version: <a href="https://beedrix5.github.io/Tile-By-Tile/" target="_blank" rel="noopener">beedrix5.github.io/Tile-By-Tile</a></p>
+    <div class="row"><button id="nmClose" type="button" class="vr">Back to the game</button></div>
+  </div>
+</div>
 <div id="hud" class="hide"><div id="cross"></div><div id="tip">Click to grab the mouse · Esc to free it</div></div>
 <script src="three149.min.js"></script>
 <script>if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');</script>
 <script src="peerjs.min.js"></script>
 <script src="peerroom.js"></script>
+<script src="relayroom.js"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });</script>
 <script>
 {
@@ -2254,6 +2285,9 @@ function punch(h) {
 let mode = 'menu', now = 0, portalCd = 0;
 const keys = {};
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && !$('#netMenu').hidden) { closeNetMenu(); return; }
+  if (e.code === 'Tab' && mode === 'desk') { e.preventDefault(); toggleNetMenu(); return; }
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   keys[e.code] = true;
   if (mode !== 'desk') return;
   if (e.code === 'KeyR') respawn();
@@ -3109,10 +3143,16 @@ const netHud = document.createElement('div');
 netHud.style.cssText = 'position:fixed;right:12px;top:12px;font:600 13px Rubik,sans-serif;background:rgba(8,12,10,.75);color:#efe6d2;padding:6px 10px;border-radius:8px;pointer-events:none;display:none';
 document.body.appendChild(netHud);
 setInterval(() => { if (typeof net !== "undefined" && net.room) drawNetHud(); }, 1000);
+function netStatusText() {
+  if (!net.room) return 'Offline';
+  const n = netCount();
+  if (net.room.connected()) return n ? `Online: you + ${n} monke${n > 1 ? 's' : ''}` : 'Online: waiting for another monke';
+  return net.room.name ? ({ server: 'Connecting to the game server…', host: "Can't reach the room's host. Their network may be blocking it." }[net.room.status && net.room.status()] || 'Joining the room…') : 'Connecting…';
+}
 function drawNetHud() {
   const n = netCount();
   netHud.style.display = net.room ? 'block' : 'none';
-  netHud.textContent = net.room && net.room.connected() ? (n ? `Online: you + ${n} monke${n > 1 ? 's' : ''}` : 'Online: waiting for another monke') + (net.room.name ? ` · room ${net.room.name}` : '') : (net.room && net.room.name ? ({ server: 'Connecting to the game server…', host: "Can't reach the room's host. Their network may be blocking it." }[net.room.status && net.room.status()] || 'Joining the room…') + ` · room ${net.room.name}` : 'Offline');
+  netHud.textContent = netStatusText() + (net.room && net.room.name ? ` · room ${net.room.name}` : '');
 }
 (async () => {
   try {
@@ -3121,20 +3161,17 @@ function drawNetHud() {
     if (!room && window.makePeerRoom) {
       let q = new URLSearchParams(location.search).get('room');
       try { q = q || localStorage.getItem('ripmonke.room'); } catch (e) { }
-      room = window.makePeerRoom(q || 'main');
+      // the relay works across any two networks; ?net=p2p uses direct PeerJS links instead
+      const p2p = new URLSearchParams(location.search).get('net') === 'p2p';
+      room = (!p2p && window.makeRelayRoom && window.makeRelayRoom(q || 'main')) || window.makePeerRoom(q || 'main');
       if (room) {
         const row = document.getElementById('roomRow'), inp = document.getElementById('roomIn');
         row.hidden = false; inp.value = room.name;
-        row.addEventListener('submit', ev => {
-          ev.preventDefault();
-          const v = inp.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) || 'main';
-          try { localStorage.setItem('ripmonke.room', v); } catch (e) { }
-          const u = new URL(location.href); u.searchParams.set('room', v); location.href = u.href;
-        });
+        row.addEventListener('submit', ev => { ev.preventDefault(); goRoom(inp.value); });
       }
     }
     if (!room) return;
-    net.room = room;
+    net.room = room; $('#menuBtn').hidden = false;
     const sync = ch => {
       for (const p of ch.peers) {
         if (p.isMe && p.sameTab) { net.me = p.peer; continue; }
@@ -3911,6 +3948,48 @@ function startDesk() {
   showMsg('Welcome to the lobby. The yellow portal behind you leads to the jungle.', 4);
 }
 $('#deskBtn').addEventListener('click', startDesk);
+
+// ---------- the online menu: Tab in game, or the ☰ button ----------
+function goRoom(v) {
+  v = String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) || 'main';
+  try { localStorage.setItem('ripmonke.room', v); } catch (e) { }
+  const u = new URL(location.href); u.searchParams.set('room', v); location.href = u.href;
+}
+let nmTimer = null;
+function fillNetMenu() {
+  const r = net.room, art = !!r && !r.name;
+  $('#nmCodes').hidden = !r || art; $('#nmArt').hidden = !art;
+  $('#nmStatus').textContent = netStatusText();
+  if (r && r.name) {
+    $('#nmCode').textContent = r.name;
+    $('#nmNet').innerHTML = '';
+    const p2p = !r.relay, a = document.createElement('a'), u = new URL(location.href);
+    if (p2p) u.searchParams.delete('net'); else u.searchParams.set('net', 'p2p');
+    a.href = u.href; a.textContent = p2p ? 'Switch to the relay' : 'Try direct links instead';
+    $('#nmNet').append(p2p ? 'Connection: direct links (PeerJS). Everyone in the room must use the same kind. ' : 'Connection: relay, works across any two networks. ', a);
+  }
+}
+function openNetMenu() {
+  if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { }
+  fillNetMenu(); $('#netMenu').hidden = false;
+  clearInterval(nmTimer); nmTimer = setInterval(() => { $('#nmStatus').textContent = netStatusText(); }, 1000);
+  $(net.room && net.room.name ? '#nmIn' : '#nmClose').focus();
+}
+function closeNetMenu() {
+  $('#netMenu').hidden = true; clearInterval(nmTimer); $('#nmIn').blur();
+  if (mode === 'desk') try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
+}
+function toggleNetMenu() { if ($('#netMenu').hidden) openNetMenu(); else closeNetMenu(); }
+$('#menuBtn').addEventListener('click', openNetMenu);
+$('#nmClose').addEventListener('click', closeNetMenu);
+$('#netMenu').addEventListener('click', e => { if (e.target === $('#netMenu')) closeNetMenu(); });
+$('#nmJoin').addEventListener('submit', e => { e.preventDefault(); if ($('#nmIn').value.trim()) goRoom($('#nmIn').value); });
+$('#nmNew').addEventListener('click', () => { const A = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[Math.floor(Math.random() * A.length)]; goRoom(c); });
+$('#nmCopy').addEventListener('click', () => {
+  const t = $('#nmCode').textContent, b = $('#nmCopy');
+  const done = ok => { b.textContent = ok ? 'Copied' : 'Select and copy'; setTimeout(() => { b.textContent = 'Copy'; }, 1800); };
+  try { navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+});
 let vrStarting = false;
 async function startVR(auto) {
   if (vrStarting || mode === 'vr') return; vrStarting = true;

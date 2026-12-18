@@ -3,9 +3,11 @@
 A legless monke gore game for VR (WebXR). You move by pushing the floor with your arms, and you rip other monkes apart.
 
 - Plays in the Meta Quest browser, or on a desktop with mouse and keyboard.
-- Online play uses PeerJS (WebRTC) through the free public PeerJS server.
-  - Everyone in the same room name plays together. The default room is `main`.
-  - Change the room in the menu's **Online room** box, or with `?room=yourname` in the URL.
+- Online play goes through the free public MQTT relay at `public.cloud.shiftr.io` (secure WebSocket, port 443), so players on different networks can meet.
+  - Everyone in the same room code plays together. The default room is `main`.
+  - Change the room in the menu's **Online room** box, in the in-game online menu (Tab or the ☰ button), or with `?room=yourname` in the URL.
+  - The relay is public: anyone who knows a room code could read that room's game traffic. Nothing personal is sent.
+  - `?net=p2p` uses direct PeerJS (WebRTC) links instead, through the free public PeerJS server.
 - Asset credits are in `assets/CREDITS.txt`.
 
 ## 1. Host it (GitHub Pages)
