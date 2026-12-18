@@ -1754,8 +1754,8 @@ function bake(spec) { // spec: [geo, pos, scale, rot] -> merged geometry
 // low-poly, flat-shaded monkes: faceted blobs read cleanly in VR and are cheap to draw
 const ico = new THREE.IcosahedronGeometry(1, 1);
 const G = {
-  // a round skull with a heavy brow and a little crest
-  headFur: bake([[ico, [0, .02, -.03], [.19, .18, .18]], [ico, [0, .085, .1], [.17, .045, .07]], [lo, [0, .15, -.05], [.1, .05, .11]], [ico, [0, -.07, -.06], [.15, .1, .13]]]),
+  // a round skull with a little crest
+  headFur: bake([[ico, [0, .02, -.03], [.19, .18, .18]], [lo, [0, .15, -.05], [.1, .05, .11]], [ico, [0, -.07, -.06], [.15, .1, .13]]]),
   // a flat face plate, a wide muzzle and ears
   headSkin: bake([[ico, [0, .01, .11], [.145, .11, .075]], [ico, [0, -.075, .14], [.12, .07, .08]], [lo, [-.185, .02, 0], [.035, .055, .03]], [lo, [.185, .02, 0], [.035, .055, .03]]]),
   headDark: bake([[lo, [-.06, .035, .165], [.05, .042, .02]], [lo, [.06, .035, .165], [.05, .042, .02]], [lo, [-.026, -.055, .214], [.016, .011, .01]], [lo, [.026, -.055, .214], [.016, .011, .01]]]),
