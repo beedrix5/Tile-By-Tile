@@ -91,7 +91,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
-          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall. Walk through the doorway in the back wall into the portal hall for three more: the butcher's meat plant, the abandoned hospital and the snowy forest.</li>
+          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall. Walk through the doorway in the back wall into the portal hall for three more: the butcher's meat plant, the abandoned hospital and the snowy forest. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
@@ -3149,7 +3149,7 @@ function checkZones() {
   if (Math.abs(HEAD.x - MLX) < 1.2 && HEAD.z > 11.9 && HEAD.y < 3.4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (HEAD.z < HALL_BACK + .95 && HEAD.y < 4 && Math.abs(HEAD.x) < 12) for (const hp of HALL_PORTALS) if (Math.abs(HEAD.x - hp.x) < 1.2) {
     if (hp.label === 'BUTCHER') { teleport(BUTCHER_SPAWN, 0); showMsg('THE BUTCHER. Meat on every hook. Climb the steps to the catwalk.', 4.5); }
-    else if (hp.label === 'HOSPITAL') { teleport(HOSPITAL_SPAWN, 0); showMsg('THE HOSPITAL. Nobody got better here. Check the wards, the surgery and the morgue.', 5); }
+    else if (hp.label === 'HOSPITAL') { teleport(HOSPITAL_SPAWN, 0); showMsg('THE HOSPITAL. Nobody got better here. Whatever you see down the corridor, don\'t stare at it.', 5); }
     else { teleport(SNOW_SPAWN, 0); showMsg('THE SNOW. Cold, dark pines. Blood shows up nicely out here.', 4.5); }
     return;
   }
@@ -3206,7 +3206,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt);
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -4221,7 +4221,7 @@ function buildMallSigns() {
 }
 let built = false;
 function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(6.98, 2.45, -4.25), -Math.PI / 2, drawQuestBoard); }
-const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); for (const p of portals) drawPortal(p, 0); };
+const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); for (const p of portals) drawPortal(p, 0); };
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('80px "Rubik Wet Paint"'), document.fonts.load('600 40px Rubik'), document.fonts.load('800 40px Rubik')]).then(build, build);
 setTimeout(build, 2500);
 
@@ -4236,6 +4236,143 @@ function startDesk() {
 $('#deskBtn').addEventListener('click', startDesk);
 $('#deskBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
 $('#vrBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
+
+// ---------- the hospital is haunted: the Watcher, blackouts and noises in the dark ----------
+const hemiL = scene.children.find(o => o.isHemisphereLight);
+const hospTubes = flickers.filter(f => f.tube && f.L.position.x < -250);
+// the Watcher: a tall, thin monke with red eyes. It stands where you'll see it, and it is never there when you get close.
+const watcher = (() => {
+  const g = new THREE.Group(), furM = lam(0x171212, furTex);
+  const lim = (r, len, x, y, z, rz = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * .8, r, len, 6), furM); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); };
+  for (const s of [-1, 1]) { lim(.06, 1, s * .11, .5, 0); lim(.045, 1.15, s * .27, 1.02, .03, s * .08); }
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), furM); body.scale.set(.26, .42, .18); body.position.y = 1.28; g.add(body);
+  const head = monkeHead(furM); head.scale.setScalar(.78); head.position.set(0, 1.86, .03); head.rotation.x = .25; g.add(head);
+  const red = glowM(0xff1608);
+  head.traverse(o => { if (o.material === eyeM) o.material = red; else if (o.material === darkM && o.geometry === G.pupils) o.visible = false; });
+  head.userData.mouth.scale.y = 1.1;
+  g.visible = false; scene.add(g); return g;
+})();
+const WATCH_SPOTS = [[HX - 17.2, 0, Math.PI / 2], [HX + 17.2, 0, -Math.PI / 2]];
+for (const s of [-1, 1]) for (let k = 0; k < 6; k++) if (!(s > 0 && k === 3)) WATCH_SPOTS.push([HX - 18 + 3 + k * 6, s * 2.8, s > 0 ? Math.PI : 0]);
+const haunt = { spot: -1, t: 6, seen: 0, dark: 0, darkT: 0, nextScare: 25, eyes: false, hum: null };
+const _wf = new V3(), _wd = new V3();
+function pannedOut(p, v) {   // a gain node panned toward p, louder when closer
+  const g = AC.createGain(); g.gain.value = p ? v * clamp(1 - p.distanceTo(HEAD) / 30, .15, 1) : v;
+  if (p && AC.createStereoPanner) { const pn = AC.createStereoPanner(); _wd.copy(p).sub(HEAD).normalize(); pn.pan.value = clamp(_wd.dot(new V3(1, 0, 0).applyQuaternion(HEADQ)), -1, 1) * .9; g.connect(pn).connect(AC.destination); }
+  else g.connect(AC.destination);
+  return g;
+}
+function noiseHit(t, out, type, f, q, a, len) {
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(a, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  s.connect(fl).connect(g).connect(out); s.start(t, R(0, .3)); s.stop(t + len + .05);
+}
+const hospSound = {
+  slam(p) { if (!AC) return; const t = AC.currentTime, o = pannedOut(p, .9); noiseHit(t, o, 'lowpass', 420, 1, .9, .6); const s = AC.createOscillator(), g = AC.createGain(); s.frequency.setValueAtTime(90, t); s.frequency.exponentialRampToValueAtTime(35, t + .4); g.gain.setValueAtTime(.7, t); g.gain.exponentialRampToValueAtTime(.001, t + .5); s.connect(g).connect(o); s.start(t); s.stop(t + .55); },
+  steps(p) { if (!AC) return; const t = AC.currentTime, o = pannedOut(p, .7); for (let i = 0; i < 5; i++) noiseHit(t + i * .52 + R(0, .05), o, 'lowpass', 300 + i * 20, 2, .5 + i * .08, .13); },
+  whisper(p) {
+    if (!AC) return; const t = AC.currentTime, o = pannedOut(p, .5), s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
+    s.buffer = noiseBuf; s.loop = true; fl.type = 'bandpass'; fl.frequency.value = 2400; fl.Q.value = 3;
+    lfo.frequency.value = 6; lg.gain.value = .12; lfo.connect(lg).connect(g.gain);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .8); g.gain.linearRampToValueAtTime(0, t + 2.6);
+    fl.frequency.setValueAtTime(1800, t); fl.frequency.linearRampToValueAtTime(3200, t + 1.2); fl.frequency.linearRampToValueAtTime(2000, t + 2.6);
+    s.connect(fl).connect(g).connect(o); s.start(t); s.stop(t + 2.7); lfo.start(t); lfo.stop(t + 2.7);
+  },
+  sting() {
+    if (!AC) return; const t = AC.currentTime, o = pannedOut(null, .22), fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 3800; fl.connect(o);
+    for (const f of [311, 330, 466, 622, 1244]) { const s = AC.createOscillator(), g = AC.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(f * R(.99, 1.01), t); s.frequency.linearRampToValueAtTime(f * 1.06, t + 1.2); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + 1.5); s.connect(g).connect(fl); s.start(t); s.stop(t + 1.6); }
+    noiseHit(t, o, 'highpass', 3000, 1, .6, .5);
+  },
+};
+function hospHum(on) {   // the buzz of the tubes, which cuts out in a blackout
+  if (!AC) return;
+  if (!haunt.hum) { const s = AC.createOscillator(), s2 = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter(); s.type = 'sawtooth'; s.frequency.value = 50; s2.type = 'square'; s2.frequency.value = 100.6; fl.type = 'lowpass'; fl.frequency.value = 260; g.gain.value = 0; s.connect(fl); s2.connect(fl); fl.connect(g).connect(AC.destination); s.start(); s2.start(); haunt.hum = g; }
+  haunt.hum.gain.setTargetAtTime(on ? .035 : 0, AC.currentTime, on ? .4 : .03);
+}
+function blackout(len, eyes) {
+  haunt.dark = len; haunt.eyes = !!eyes;
+  if (eyes) {   // only the eyes, glowing in the dark, right in front of you
+    camera.getWorldDirection(_wf); _wf.y = 0; _wf.normalize();
+    watcher.position.set(HEAD.x + _wf.x * 2.6, 0, HEAD.z + _wf.z * 2.6); watcher.rotation.y = Math.atan2(-_wf.x, -_wf.z); watcher.visible = true;
+    hospSound.whisper(watcher.position);
+  }
+}
+function placeWatcher() {
+  camera.getWorldDirection(_wf); _wf.y = 0; _wf.normalize();
+  const ok = WATCH_SPOTS.map((s, i) => i).filter(i => { const [x, z] = WATCH_SPOTS[i], d = Math.hypot(x - HEAD.x, z - HEAD.z); return d > 7 && d < 22 && i !== haunt.last; });
+  if (!ok.length) return false;
+  const i = ok[Math.floor(Math.random() * ok.length)], [x, z, r] = WATCH_SPOTS[i];
+  haunt.spot = i; haunt.last = i; haunt.seen = 0; watcher.position.set(x, 0, z); watcher.rotation.y = r; watcher.visible = true;
+  return true;
+}
+function updateHaunt(dt) {
+  const inH = mode !== 'menu' && zoneKey(HEAD.x) === 'hospital';
+  if (!inH) {
+    if (haunt.inH) { haunt.inH = false; hemiL.intensity = .8; moon.intensity = .75; watcher.visible = false; haunt.spot = -1; haunt.dark = 0; hospHum(false); }
+    return;
+  }
+  if (!haunt.inH) { haunt.inH = true; haunt.t = R(5, 9); haunt.nextScare = R(18, 30); hospHum(true); }
+  // lights: the tubes stutter far more than the lobby's, and one of them is dying
+  const dark = haunt.dark > 0;
+  hospTubes.forEach((f, i) => {
+    const bad = i === 1 ? Math.sin(now * 2.3) > .2 && Math.random() < .7 : Math.sin(now * 1.3 + f.ph) > .7 && Math.random() < .6;
+    const k = dark ? 0 : bad ? .08 : 1; f.L.intensity = f.base * k; f.flame.material.color.setRGB(.8 * k + .04, .95 * k + .04, .85 * k + .04);
+  });
+  hemiL.intensity = dark ? .05 : .38; moon.intensity = dark ? .02 : .25;
+  if (dark) {
+    haunt.dark -= dt;
+    if (haunt.dark <= 0) { hospHum(true); if (haunt.eyes) { watcher.visible = false; haunt.eyes = false; haunt.spot = -1; haunt.t = R(8, 16); } }
+    return;
+  }
+  // the Watcher
+  if (haunt.spot < 0) { haunt.t -= dt; if (haunt.t <= 0 && !placeWatcher()) haunt.t = 2; }
+  else {
+    const p = watcher.position, d = Math.hypot(p.x - HEAD.x, p.z - HEAD.z);
+    watcher.rotation.y += ((Math.atan2(HEAD.x - p.x, HEAD.z - p.z) - watcher.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * .6); // it turns to follow you, slowly
+    camera.getWorldDirection(_wf); _wd.set(p.x, 1.8, p.z).sub(HEAD).normalize();
+    if (_wf.dot(_wd) > .965 && d < 30) haunt.seen += dt;
+    if (d < 4.5 || haunt.seen > 1.8) {          // you looked too long, or came too close: the lights go, and it's gone
+      watcher.visible = false; haunt.spot = -1; haunt.t = R(9, 20);
+      blackout(.45); hospHum(false); hospSound.sting(); if (d < 4.5) hospSound.steps(p);
+    }
+  }
+  // now and then, something else
+  haunt.nextScare -= dt;
+  if (haunt.nextScare <= 0) {
+    haunt.nextScare = R(16, 32);
+    camera.getWorldDirection(_wf); _wf.y = 0; _wf.normalize();
+    const behind = HEAD.clone().addScaledVector(_wf, -5), side = HEAD.clone().add(new V3(-_wf.z, 0, _wf.x).multiplyScalar(R(-6, 6)));
+    const r = Math.random();
+    if (r < .3) { blackout(1.6, haunt.spot < 0); hospHum(false); hospSound.slam(side); }
+    else if (r < .55) hospSound.slam(side);
+    else if (r < .8) hospSound.steps(behind);
+    else hospSound.whisper(side);
+  }
+}
+// the warning outside, and the writing on the walls inside
+function bloodWriting(text, w, pos, rotY, size = 80) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
+  g.font = `${size}px "Rubik Wet Paint", sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(105,2,8,.92)'; g.fillText(text, 512, 150);
+  for (let i = 0; i < 14; i++) { const x = R(160, 864), y = R(120, 160), l = R(20, 80); g.fillRect(x, y, R(2, 5), l); g.beginPath(); g.arc(x + 2, y + l, 4, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.position.copy(pos); m.rotation.y = rotY; scene.add(m);
+}
+function buildHaunt() {
+  sign(640, 400, 3.1, new V3(3.5, 1.95, HALL_BACK + .27), 0, (g, w, h) => {
+    metalBoard(g, w, h);
+    g.fillStyle = '#ff3a2a'; g.font = '800 64px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('⚠ WARNING ⚠', w / 2, 92);
+    g.fillStyle = '#efe6d2'; g.font = '600 40px Rubik, sans-serif'; g.textAlign = 'left';
+    wrapText(g, "This one's a little more scary than the others, beware!", 48, 160, w - 96, 50);
+    g.fillStyle = '#5dffb0'; g.font = '800 46px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('← HOSPITAL', w / 2, 340);
+    for (let k = 0; k < 3; k++) blot(g, R(0, w), R(60, h - 40), R(10, 26), 'rgba(110,0,10,.6)');
+  });
+  bloodWriting("IT'S BEHIND YOU", 4.2, new V3(HX - 17.97, 2, 0), Math.PI / 2);
+  bloodWriting('GET OUT', 3.4, new V3(HX + 17.97, 2.1, 0), -Math.PI / 2, 110);
+  bloodWriting("DON'T LOOK AT IT", 3.2, new V3(HX + 12.14, 2.2, -6), Math.PI / 2);
+  bloodWriting('WE SEE YOU', 3, new V3(HX - 9, 2.4, 9.97), Math.PI);
+}
 
 // ---------- the chainsaw ----------
 // Lives on a stand in the lobby. Hold the trigger (or, on desktop, the other mouse button) to rev it.
