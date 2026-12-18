@@ -83,6 +83,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Pull the trigger to make a fist. Swing it fast to punch: fists hit harder.</li>
           <li>Monkes are solid: touch or push a head or body and it shoves away from your hand.</li>
           <li>Grab your own arm or head and pull. Yes, really. Grab your own belly with both hands and pull them apart to tear yourself in half: up and down tears you at the waist, side to side splits you down the middle. Grab it with one hand and pull to drag your guts out.</li>
+          <li>Chainsaw: it sits on the stand by the heal pad in the lobby. Hold the trigger to rev it and push it into a monke. Hold the blade upright to split them down the middle, flat to cut them at the waist. It goes through portals with you.</li>
           <li>Wrist menu: turn your left palm toward your face. It shows your room code, lets you type a friend's code, make a private room and switch voice chat. Poke the buttons with your right hand.</li>
           <li>Voice chat (GitHub version and the app): press A or X to turn it on, then A or X mutes and unmutes. You hear monkes near you, louder the closer they are.</li>
           <li>Self destruct: press both thumbsticks in at the same time. Three seconds later you burst, and so do monkes standing next to you. Press them again to cancel.</li>
@@ -105,6 +106,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>In water, hold Space to swim up and C to dive.</li>
+          <li>Chainsaw (on the stand by the heal pad in the lobby): click it to pick it up, hold the other button to rev it, and walk into a monke. Hold Shift to turn the blade upright and split them down the middle.</li>
           <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. Tab opens the online menu: see your room code, type in a friend's, or turn on voice chat. V mutes voice chat. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
@@ -2115,7 +2117,7 @@ function heal(silent) {
   if (!silent) showMsg('Healed. Fresh limbs, ready to lose.', 2.5);
 }
 function teleport(to, yaw) {
-  for (const h of HL) { releaseHeld(h, true); h.touching = false; }
+  for (const h of HL) { if (!(h.held && h.held.type === 'debris' && h.held.d.saw)) releaseHeld(h, true); h.touching = false; }
   rig.rotation.y = yaw || 0; if (mode === 'desk') setDeskYaw(yaw || 0); rig.position.set(to.x, to.y, to.z); rig.updateMatrixWorld(true);
   camera.getWorldPosition(HEAD); rig.position.x += to.x - HEAD.x; rig.position.z += to.z - HEAD.z;
   self.vel.set(0, 0, 0); rig.updateMatrixWorld(true); camera.getWorldPosition(HEAD);
@@ -2135,6 +2137,7 @@ function respawn() {
 const tmpC = new V3();
 function tryGrab(h, desk) {
   const o = other(h);
+  if (desk && o.held && o.held.type === 'debris' && o.held.d.saw) { h.held = { type: 'rev' }; return; }
   if (desk && o.held && o.held.type === 'debris' && o.held.d.pick && !atLocker()) { deskSwing(o); return; }
   if (!desk) {
     if (self.head && h.pos.distanceTo(HEAD) < .25 * self.S) { h.held = { type: 'selfHead', start: h.pos.distanceTo(HEAD) }; buzz(h, .4, 40); return; }
@@ -2150,7 +2153,7 @@ function tryGrab(h, desk) {
     const perp = ro.clone().addScaledVector(rd, t).distanceTo(c);
     return perp < r + .1 ? t + perp * 3 : 1e9;
   };
-  for (const d of debris) { if (d.held) continue; const s = d.pick ? pickGrabScore(d, score) : score(d.obj.position, d.r); if (s < bd) { bd = s; best = { d, c: d.obj.position.clone() }; } }
+  for (const d of debris) { if (d.held) continue; const s = d.pick ? pickGrabScore(d, score) : d.saw ? sawGrabScore(d, score) : score(d.obj.position, d.r); if (s < bd) { bd = s; best = { d, c: d.obj.position.clone() }; } }
   for (const n of npcs) {
     if (n.state === 'air') continue;
     for (const k in n.parts) { const p = n.parts[k]; if (!p.attached) continue; partCenter(p, tmpC); const s = score(tmpC, p.r); if (s < bd) { bd = s; best = { n, p, c: tmpC.clone() }; } }
@@ -2171,6 +2174,7 @@ function tryGrab(h, desk) {
   } else if (best.d) {
     const d = best.d; d.held = h; d.rest = false; h.held = { type: 'debris', d };
     d.qRel.copy(h.quat).invert().multiply(d.obj.quaternion);
+    if (d.saw) sawGrabbed(h, d);
     if (d.pick) { d.qRel.copy(PICK_GRIP); d.tipsOk = false; if (!msgPlane.visible) showMsg(desk ? 'Got the pickaxe. Aim at a silver or gold rock and click the other button to swing.' : 'Got the pickaxe. Swing it hard at the silver and gold rocks.', 3); }
   } else if (best.p.name === 'torso' && o.held && o.held.type === 'npc' && o.held.n === best.n) {
     h.held = { type: 'half', n: best.n, start: h.pos.distanceTo(o.pos), t: 0 };
@@ -2232,7 +2236,7 @@ function updateHeld(h, dt) {
     if (stretch > .2) ripSplit(H.n, h, o);
   } else if (H.type === 'debris') {
     const d = H.d; d.obj.position.copy(h.pos); d.obj.quaternion.copy(h.quat).multiply(d.qRel); d.vel.copy(h.vel);
-    if (d.pick) pickSwing(h, d, dt); else if (Math.random() < .25) blood(h.pos, null, 1, 0, .3);
+    if (d.pick) pickSwing(h, d, dt); else if (d.saw) sawHeld(h, d, dt); else if (Math.random() < .25) blood(h.pos, null, 1, 0, .3);
   } else if (H.type === 'npc') {
     const n = H.n; if (n.removed) { h.held = null; return; }
     n.g.position.copy(h.pos).add(H.off); n.g.rotation.z = Math.sin(now * (n.alive ? 18 : 3)) * .25;
@@ -2242,6 +2246,8 @@ function updateHeld(h, dt) {
   } else if (H.type === 'selfHead') {
     if (!self.head) { h.held = null; return; }
     if (h.pos.distanceTo(HEAD) - H.start > .22) ripOwnHead(h);
+  } else if (H.type === 'rev') {
+    const o = other(h); if (!(o.held && o.held.type === 'debris' && o.held.d.saw)) h.held = null;
   } else if (H.type === 'selfBody') {
     if (!self.head) { h.held = null; return; }
     const o = other(h);
@@ -2512,6 +2518,7 @@ function updateHands(dt) {
       const ext = h.punchT > 0 ? Math.sin(Math.PI * (1 - h.punchT / .28)) : 0;
       const local = new V3(.24 * h.s, -.26 + ext * .14, -.42 - ext * .5);
       if (h.held && h.held.type !== 'part' && h.held.type !== 'remote') local.set(.2 * h.s, -.2, -.62);
+      if (saw.d && saw.d.held === h) local.set(.07 * h.s, -.24, -.5);   // the saw sits under the crosshair
       const tearing = (h.held && h.held.type === 'half') || (other(h).held && other(h).held.type === 'half');
       if (tearing && h.held) {
         const hh = h.held.type === 'half' ? h.held : other(h).held;
@@ -2930,7 +2937,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies();
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -3959,6 +3966,210 @@ function startDesk() {
 $('#deskBtn').addEventListener('click', startDesk);
 $('#deskBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
 $('#vrBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
+
+// ---------- the chainsaw ----------
+// Lives on a stand in the lobby. Hold the trigger (or, on desktop, the other mouse button) to rev it.
+// A revving blade grinds through whatever it touches, then cuts it off: arms, heads, or a whole monke in half.
+// The blade's angle picks the cut: blade upright splits them down the middle, blade flat cuts at the waist.
+const SAW_STAND = new V3(-5.75, 0, 1.6), SAW_TOP = .95;
+addBox(SAW_STAND.x, 0, SAW_STAND.z, .7, SAW_TOP, 1.1, steelDarkM, false, 1);
+addBox(SAW_STAND.x, SAW_TOP - .06, SAW_STAND.z, .74, .06, 1.14, hazardM, false, 1);
+flushStatics();
+sign(512, 150, 1.3, new V3(-6.24, 2.05, SAW_STAND.z), Math.PI / 2, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#e3b91f'; g.font = '800 70px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('CHAINSAW', w / 2, 100); });
+const chainTex = canvasTex(64, 256, (g, w, h) => {
+  g.fillStyle = '#26272b'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 16) { g.fillStyle = '#8a8e96'; g.fillRect(4, y, w - 8, 9); g.fillStyle = '#3a3c42'; g.fillRect(4, y + 9, w - 8, 3); g.fillStyle = '#c4c8d0'; g.fillRect(w - 18, y + 1, 14, 5); }
+});
+chainTex.repeat.set(1, 4);
+const sawBodyM = new THREE.MeshPhongMaterial({ color: 0xb8481e, specular: 0x553322, shininess: 40 });
+const sawDarkM = new THREE.MeshPhongMaterial({ color: 0x232326, specular: 0x333333, shininess: 30 });
+const sawBarM = new THREE.MeshPhongMaterial({ color: 0x9aa0a8, specular: 0xaaaaaa, shininess: 80 });
+const sawChainM = new THREE.MeshPhongMaterial({ color: 0xffffff, map: chainTex, specular: 0x777777, shininess: 60 });
+const SAW_CLEAN = new THREE.Color(0xffffff), SAW_BLOODY = new THREE.Color(0x5a0a10), SAW_BAR = new THREE.Color(0x9aa0a8);
+// model space: you hold the handle at the origin and the blade runs out along +Y (like the pickaxe handle). The flat of the blade faces +-X.
+function makeSawMesh() {
+  const g = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .13, 8), sawDarkM); g.add(grip);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.11, .22, .17), sawBodyM); body.position.set(0, .15, .02); g.add(body);
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(.115, .1, .12), sawDarkM); cover.position.set(0, .2, .1); g.add(cover);
+  const bar = new THREE.Mesh(new THREE.TorusGeometry(.085, .011, 6, 14, Math.PI), sawDarkM); bar.rotation.set(0, Math.PI / 2, 0); bar.position.set(0, .2, .03); g.add(bar);
+  const pull = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .05), sawDarkM); pull.position.set(.065, .12, .08); g.add(pull);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .05, 6), sawDarkM); pipe.rotation.z = Math.PI / 2; pipe.position.set(-.07, .2, .02); g.add(pipe);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(.01, .5, .07), sawBarM.clone()); blade.position.set(0, .5, -.01); g.add(blade);
+  const chainM = sawChainM.clone(); chainM.map = chainTex;
+  for (const zz of [-.047, .027]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.016, .5, .012), chainM); c.position.set(0, .5, zz); g.add(c); }
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(.037, .037, .016, 12), chainM); tip.rotation.z = Math.PI / 2; tip.position.set(0, .75, -.01); g.add(tip);
+  g.userData.blade = blade; g.userData.chainM = chainM;
+  return g;
+}
+const SAW_PTS = [.22, .31, .4, .49, .58, .67, .76].map(y => new V3(0, y, -.01));
+const SAW_Y90 = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI / 2);
+const SAW_DESK_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.5, 0, 0)), SAW_DESK_FLAT = SAW_DESK_UP.clone().multiply(SAW_Y90); // desktop: the blade points where you look
+const saw = { d: null, rev: 0, target: null, t: 0, cd: 0, gore: 0, freeT: 0, audio: null, cutting: 0 };
+function sawHome() {
+  const g = saw.d ? saw.d.obj : new THREE.Group();
+  if (!saw.d) {
+    g.add(makeSawMesh()); scene.add(g);
+    const d = addDebris(g, new V3(), .16); d.keep = true; d.saw = true; d.clean = true; d.drip = 0; saw.d = d;
+  }
+  const d = saw.d; if (d.held) { d.held.held = null; d.held = null; }
+  // lying on its side on the stand, the blade pointing out along the stand
+  _pm.makeBasis(new V3(0, 1, 0), new V3(0, 0, 1), new V3(1, 0, 0)); g.quaternion.setFromRotationMatrix(_pm);
+  g.position.set(SAW_STAND.x, SAW_TOP + .06, SAW_STAND.z - .35);
+  d.vel.set(0, 0, 0); d.ang.set(0, 0, 0); d.rest = true; d.flat = true; saw.freeT = 0;
+}
+sawHome();
+const sawGrip = () => mode !== 'desk' ? PICK_GRIP : keys.ShiftLeft || keys.ShiftRight ? SAW_DESK_UP : SAW_DESK_FLAT;
+function sawGrabScore(d, score) {
+  d.obj.updateMatrixWorld(true); let best = score(d.obj.position, .12);
+  for (const pt of [new V3(0, .15, .02), new V3(0, .35, 0), new V3(0, .55, 0), new V3(0, .72, 0)]) best = Math.min(best, score(d.obj.localToWorld(pt), .1));
+  return best - .03;
+}
+function sawGrabbed(h, d) {
+  d.qRel.copy(sawGrip()); d.flat = false; saw.freeT = 0;
+  if (!msgPlane.visible) showMsg(mode === 'desk' ? 'CHAINSAW. Hold the other mouse button to rev it and walk into a monke. Hold Shift to turn the blade upright and split them down the middle.' : 'CHAINSAW. Hold the trigger to rev it. Blade upright splits a monke down the middle, blade flat cuts them at the waist.', 4.5);
+}
+function dummyHand(p) { return { pos: p.clone(), prev: p.clone(), quat: new THREE.Quaternion(), vel: new V3(), held: null, gore: 0, source: null, s: 1 }; }
+// cut functions hand their pieces to the hands they are given: drop them from these stand-in hands instead
+function dropFromDummies(dummies, from) {
+  for (const h of dummies) {
+    const H = h.held; h.held = null;
+    if (!H || H.type !== 'debris') continue;
+    const d = H.d; d.held = null; d.rest = false;
+    const v = d.obj.position.clone().sub(from); v.y = 0; if (v.lengthSq() < 1e-4) v.set(R(-1, 1), 0, R(-1, 1)); v.normalize().multiplyScalar(R(1, 2)); v.y = R(.5, 1.5);
+    d.vel.copy(v); d.ang.set(R(-5, 5), R(-5, 5), R(-5, 5));
+  }
+}
+const _sp = new V3(), _sn = new V3(), _sc = new V3();
+function sawContact(h) {
+  const d = saw.d, vr = mode === 'vr', o = other(h);
+  d.obj.updateMatrixWorld(true);
+  for (const lp of SAW_PTS) {
+    d.obj.localToWorld(_sp.copy(lp));
+    for (const n of npcs) {
+      if (n.removed || n.state === 'air' || Math.abs(n.g.position.x - _sp.x) > 1.4 || Math.abs(n.g.position.z - _sp.z) > 1.4) continue;
+      for (const k in n.parts) { const p = n.parts[k]; if (!p.attached) continue; if (_sp.distanceTo(partCenter(p, _sc)) < p.r * .95 + .02) return { key: n, kind: 'npc', n, p, c: _sp.clone() }; }
+    }
+    for (const rp of allRemotes()) {
+      if (!rp.alive) continue;
+      if (rp.hd && _sp.distanceTo(remoteHeadPos(rp, _sc)) < .17 * rp.S) return { key: rp.peer + 'h', kind: 'remote', rp, part: 'head', c: _sp.clone() };
+      for (const [side, k] of [['left', 'l'], ['right', 'r']]) { const rh = rp.hands[side]; if (rh.on && _sp.distanceTo(rh.pos) < .09 * rp.S) return { key: rp.peer + k, kind: 'remote', rp, part: k, c: _sp.clone() }; }
+    }
+    if (vr && self.head) {
+      if (o.intact && distToSeg(_sp, shoulder(o, new V3()), o.pos) < .06 * self.S) return { key: 'selfArm', kind: 'selfArm', c: _sp.clone() };
+      if (_sp.distanceTo(HEAD) < .16 * self.S) return { key: 'selfHead', kind: 'selfHead', c: _sp.clone() };
+    }
+  }
+  return null;
+}
+function sawCut(h, k) {
+  const c = k.c, away = c.clone().sub(h.pos).setY(0); if (away.lengthSq() < 1e-4) away.set(0, 0, -1); away.normalize();
+  saw.gore = Math.min(1, saw.gore + .3); saw.d.drip = 4;
+  if (k.kind === 'npc') {
+    const n = k.n, p = k.p;
+    if (p.name === 'torso') {
+      n.g.updateWorldMatrix(true, true);
+      const up = new V3(0, 1, 0).transformDirection(n.g.matrixWorld), side = new V3(1, 0, 0).transformDirection(n.g.matrixWorld);
+      const nrm = new V3(1, 0, 0).transformDirection(saw.d.obj.matrixWorld), mid = partCenter(p, new V3());
+      const waist = Math.abs(nrm.dot(up)) > .6;
+      const a = dummyHand(mid.clone().addScaledVector(waist ? up : side, .25)), b = dummyHand(mid.clone().addScaledVector(waist ? up : side, -.25));
+      if (waist) ripInHalf(n, a, b); else ripVertical(n, a, b);
+      dropFromDummies([a, b], mid);
+      showMsg(waist ? 'SAWN IN HALF' : 'SAWN DOWN THE MIDDLE', 1.5);
+    } else {
+      const v = away.clone().multiplyScalar(2.5).add(new V3(0, 1.5, 0));
+      if (n.alive) npcScream(n, 1, c, p.name === 'head' ? .8 : 1);
+      detachPart(n, p, v, 3, .2, .6);
+      blood(c, away, 90, 3, 1.4);
+    }
+  } else if (k.kind === 'remote') {
+    const dm = dummyHand(c.clone().addScaledVector(away, .3)); ripRemote(dm, k.rp, k.part, c); dropFromDummies([dm], c);
+  } else if (k.kind === 'selfArm') {
+    const dm = dummyHand(c.clone().addScaledVector(away, .3)); ripOwnArm(other(h), dm); dropFromDummies([dm], c);
+  } else if (k.kind === 'selfHead') {
+    const dm = dummyHand(HEAD.clone().addScaledVector(away, .3)); ripOwnHead(dm); dropFromDummies([dm], HEAD);
+  }
+  sfx('crunch', 1, c, .8); splatSound(1, c, 500);
+  buzz(h, 1, 250); h.gore = Math.min(1, h.gore + .2);
+  saw.target = null; saw.t = 0; saw.cd = now + .25;
+}
+// called every frame for the hand holding the chainsaw
+function sawHeld(h, d, dt) {
+  const o = other(h);
+  const rev = mode === 'vr' ? h.trigger > .4 : !!(o.held && o.held.type === 'rev');
+  if (mode === 'desk') d.qRel.copy(sawGrip());
+  saw.rev += ((rev ? 1 : 0) - saw.rev) * Math.min(1, dt * 7);
+  const m = d.obj.children[0];
+  m.position.set(R(-1, 1), R(-1, 1), R(-1, 1)).multiplyScalar(.0012 + saw.rev * .0025); // the engine shakes it
+  buzz(h, .12 + saw.rev * .35, 25);
+  saw.cutting = Math.max(0, saw.cutting - dt * 4);
+  if (saw.rev < .55 || now < saw.cd) { saw.target = null; saw.t = 0; return; }
+  const k = sawContact(h);
+  if (!k) { saw.target = null; saw.t = 0; return; }
+  if (saw.target !== k.key) { saw.target = k.key; saw.t = 0; }
+  saw.t += dt; saw.cutting = 1;
+  // grinding: blood sprays off the chain
+  const out = new V3(0, 1, 0).transformDirection(d.obj.matrixWorld).multiplyScalar(-.6).add(new V3(R(-.4, .4), .7, R(-.4, .4)));
+  blood(k.c, out.normalize(), 5, 3, 1.1);
+  if (Math.random() < dt * 8) { _sn.set(0, 1, 0); const gy = groundAt(k.c.x, k.c.z, k.c.y + .2); splat(new V3(k.c.x + R(-.5, .5), gy, k.c.z + R(-.5, .5)), _sn, R(.06, .18)); }
+  if (k.c.distanceTo(HEAD) < 1) screenSplat(.12);
+  if (k.kind === 'npc' && k.n.alive && Math.random() < dt * 3) npcScream(k.n, 1, k.c, 1.2);
+  buzz(h, 1, 30); saw.gore = Math.min(1, saw.gore + dt * .2);
+  const need = k.kind === 'npc' ? (k.p.name === 'torso' ? .55 : k.p.name === 'head' ? .35 : .2) : k.kind === 'selfHead' ? .35 : .25;
+  if (saw.t >= need) sawCut(h, k);
+}
+// engine noise: a rough two-stroke buzz that idles while you hold it and screams when you rev
+function sawSound(held, dt) {
+  if (!AC) return;
+  let A = saw.audio;
+  if (!A) {
+    if (!held) return;
+    try {
+      const t = AC.currentTime, gain = AC.createGain(); gain.gain.value = 0;
+      const filt = AC.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 900; filt.Q.value = 3;
+      const o1 = AC.createOscillator(), o2 = AC.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = 50; o2.frequency.value = 51.5;
+      const g2 = AC.createGain(); g2.gain.value = .5;
+      o1.connect(filt); o2.connect(g2).connect(filt);
+      const nz = AC.createBufferSource(); nz.buffer = noiseBuf; nz.loop = true;
+      const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = .8;
+      const ng = AC.createGain(); ng.gain.value = 0; nz.connect(bp).connect(ng).connect(AC.destination);
+      filt.connect(gain).connect(AC.destination);
+      o1.start(t); o2.start(t); nz.start(t);
+      A = saw.audio = { gain, filt, o1, o2, ng };
+    } catch (e) { return; }
+  }
+  const t = AC.currentTime, on = held ? 1 : 0, r = saw.rev, c = saw.cutting;
+  const f = 48 + r * 82 - c * 18 + Math.sin(now * 23) * 2;
+  A.o1.frequency.setTargetAtTime(f, t, .05); A.o2.frequency.setTargetAtTime(f * 1.03, t, .05);
+  A.filt.frequency.setTargetAtTime(700 + r * 1600, t, .05);
+  A.gain.gain.setTargetAtTime(on * (.035 + r * .07), t, .06);
+  A.ng.gain.setTargetAtTime(on * (r * .02 + c * .07), t, .05);
+}
+function updateSaw(dt) {
+  const d = saw.d; if (!d) return;
+  const held = !!d.held && d.held.held && d.held.held.d === d;
+  if (!held) saw.rev = Math.max(0, saw.rev - dt * 3);
+  sawSound(held, dt);
+  if (held || saw.rev > 0) d.obj.children[0].userData.chainM.map.offset.y -= dt * (held ? .5 + saw.rev * 9 : saw.rev * 9);
+  // blood dries on the blade slowly
+  saw.gore = Math.max(0, saw.gore - dt * .004);
+  const ud = d.obj.children[0].userData; ud.chainM.color.copy(SAW_CLEAN).lerp(SAW_BLOODY, saw.gore * .85); ud.blade.material.color.copy(SAW_BAR).lerp(SAW_BLOODY, saw.gore * .7);
+  if (saw.gore > .1 && Math.random() < dt * saw.gore * 6) { d.obj.updateMatrixWorld(true); blood(d.obj.localToWorld(new V3(0, R(.3, .75), -.01)), null, 1, 0, .2); }
+  if (held) { saw.freeT = 0; return; }
+  // dropped: lie it on its side, and send it home if it is left somewhere
+  if (!d.flat) {
+    d.obj.updateMatrixWorld(true); const tipW = d.obj.localToWorld(new V3(0, .75, 0)), g = d.obj.position;
+    const gy = groundAt(g.x, g.z, Math.max(g.y, tipW.y) + .3);
+    if (d.rest || Math.min(g.y, tipW.y) <= gy + .07) {
+      const dir = tipW.sub(g).setY(0); if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize();
+      _px.copy(UPV); _pz.crossVectors(_px, dir); _pm.makeBasis(_px, dir, _pz); d.obj.quaternion.setFromRotationMatrix(_pm);
+      g.y = gy + .06; d.vel.set(0, 0, 0); d.ang.set(0, 0, 0); d.rest = true; d.flat = true;
+    }
+  }
+  saw.freeT += dt;
+  const home = d.obj.position.distanceTo(new V3(SAW_STAND.x, SAW_TOP, SAW_STAND.z - .35)) < .8;
+  if (d.obj.position.y < -8 || (!home && saw.freeT > (zoneKey(d.obj.position.x) === 'lobby' ? 90 : 40))) sawHome();
+}
 
 // ---------- voice chat: proximity voice between players ----------
 // Voice goes over direct WebRTC calls (PeerJS), not the relay. Each player's voice id comes from their room id,
