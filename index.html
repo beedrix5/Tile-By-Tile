@@ -189,12 +189,53 @@ const stoneTex = canvasTex(256, 256, (g, w, h) => {
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); let x = R(0, w), y = R(0, h); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += R(-20, 20); y += R(-20, 20); g.lineTo(x, y); } g.stroke(); }
 });
 function splatTex(k) {
+  // alpha only: an uneven body that is thinner in the middle and darker at the drying rim, teardrop spatter thrown one way, and fine mist
   return canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#fff'; const cx = w / 2, cy = h / 2;
-    for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(cx + R(-30, 30), cy + R(-30, 30), R(22, 50) * (k === 2 ? .7 : 1), 0, 7); g.fill(); }
-    for (let i = 0; i < (k === 1 ? 14 : 7); i++) { const a = R(0, 6.3), d = R(60, 118), r = R(3, 10); g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, 0, 7); g.fill(); g.lineWidth = r * 1.2; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(cx + Math.cos(a) * 40, cy + Math.sin(a) * 40); g.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); g.stroke(); }
+    const cx = w / 2, cy = h / 2, base = k === 2 ? 50 : k === 1 ? 30 : 40, dir = R(0, 6.3);
+    const ph = [R(0, 6.3), R(0, 6.3), R(0, 6.3)];
+    const body = (sc) => { g.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283; const r = base * sc * (1 + .22 * Math.sin(3 * a + ph[0]) + .12 * Math.sin(7 * a + ph[1]) + .06 * Math.sin(13 * a + ph[2])); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
+    g.filter = 'blur(1.5px)';
+    g.fillStyle = 'rgba(255,255,255,.95)'; body(1); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.22)'; body(.78); g.fill(); g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 6; i++) { g.fillStyle = rgba(255, 255, 255, R(.1, .3)); g.beginPath(); g.arc(cx + R(-.5, .5) * base, cy + R(-.5, .5) * base, R(.15, .4) * base, 0, 7); g.fill(); }
+    g.filter = 'blur(.6px)';
+    const nS = k === 1 ? 26 : k === 2 ? 6 : 14;
+    for (let i = 0; i < nS; i++) {
+      const a = dir + R(-.9, .9) * (k === 1 ? 1 : 2.6), d = base * R(1.05, 2.7), r = R(1.5, 6) * (1.3 - d / (base * 3));
+      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = rgba(255, 255, 255, R(.8, 1));
+      g.beginPath(); g.ellipse(0, 0, r * R(1.4, 2.6), r, 0, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(-r * 1.5, -r * .4); g.lineTo(-r * R(4, 9), 0); g.lineTo(-r * 1.5, r * .4); g.fill(); g.restore();
+    }
+    for (let i = 0; i < (k === 1 ? 90 : 40); i++) { const a = dir + R(-1.4, 1.4), d = base * R(1.2, 3.1); g.fillStyle = rgba(255, 255, 255, R(.5, .9)); g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, R(.5, 1.6), 0, 7); g.fill(); }
+    g.filter = 'none';
   }, { color: false });
 }
+// raw muscle: dark red fibres running one way, pale fat marbling, clotted spots
+const meatTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#4c0a0e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { const y = R(0, h), x = R(-20, w); g.strokeStyle = rgba(R(50, 98) | 0, R(5, 15) | 0, R(8, 18) | 0, R(.15, .4)); g.lineWidth = R(.5, 1.6); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 20, y + R(-3, 3), x + 40, y + R(-3, 3), x + R(50, 90), y + R(-4, 4)); g.stroke(); }
+  for (let i = 0; i < 9; i++) { const x = R(0, w), y = R(0, h); g.strokeStyle = rgba(190, 165, 130, R(.12, .28)); g.lineWidth = R(1, 3.5); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 4; j++) g.lineTo(x + R(10, 40) * (j + 1), y + R(-14, 14)); g.stroke(); }
+  for (let i = 0; i < 8; i++) blot(g, R(0, w), R(0, h), R(8, 22), 'rgba(185,160,125,.22)');
+  for (let i = 0; i < 26; i++) blot(g, R(0, w), R(0, h), R(5, 24), 'rgba(28,2,4,.5)');
+  for (let i = 0; i < 120; i++) { g.fillStyle = rgba(120, 24, 28, R(.15, .35)); g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 2)); }
+});
+// bone: off-white, grainy and porous, smeared with old blood
+const boneTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#cfc2a4'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 500; i++) { g.strokeStyle = rgba(R(140, 190) | 0, R(125, 170) | 0, R(95, 130) | 0, R(.15, .35)); g.lineWidth = R(.5, 1.5); const x = R(0, w), y = R(0, h); g.beginPath(); g.moveTo(x, y); g.lineTo(x + R(-2, 2), y + R(10, 40)); g.stroke(); }
+  for (let i = 0; i < 300; i++) { g.fillStyle = rgba(90, 70, 50, R(.2, .5)); g.beginPath(); g.arc(R(0, w), R(0, h), R(.5, 1.6), 0, 7); g.fill(); }
+  for (let i = 0; i < 9; i++) blot(g, R(0, w), R(0, h), R(10, 40), rgba(R(70, 110) | 0, 8, 10, R(.35, .6)));
+  for (let i = 0; i < 12; i++) blot(g, R(0, w), R(0, h), R(6, 20), 'rgba(110,70,40,.25)');
+});
+// organ surface: mottled, with fine dark vessels (tinted per organ by the material colour)
+const organTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#a89696'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 60; i++) blot(g, R(0, w), R(0, h), R(8, 30), rgba(R(120, 220) | 0, R(90, 170) | 0, R(90, 170) | 0, .3));
+  g.lineCap = 'round';
+  for (let i = 0; i < 30; i++) { let x = R(0, w), y = R(0, h), lw = R(1, 2.5); for (let j = 0; j < 8; j++) { const nx = x + R(-18, 18), ny = y + R(-18, 18); g.strokeStyle = rgba(60, 10, 20, R(.3, .6)); g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; lw *= .8; } }
+  for (let i = 0; i < 200; i++) { g.fillStyle = rgba(255, 240, 240, R(.1, .25)); g.fillRect(R(0, w), R(0, h), 1, 1); }
+});
 const shadowTex = canvasTex(64, 64, (g, w, h) => blot(g, 32, 32, 32, 'rgba(0,0,0,.75)'), { color: false });
 
 const mats = {};
@@ -232,8 +273,8 @@ const hazardTex = canvasTex(256, 64, (g, w, h) => {
   for (let i = 0; i < 200; i++) { g.fillStyle = rgba(0, 0, 0, R(.05, .2)); g.fillRect(R(0, w), R(0, h), R(1, 5), R(1, 3)); }
 });
 const concreteM = lam(0x9a9a92, concreteTex), tileM = lam(0x8a8c86, tileTex), steelM = lam(0xffffff, metalTex), steelDarkM = lam(0x77797c, metalTex), hazardM = lam(0xffffff, hazardTex), pipeM = lam(0x5a6068, metalTex);
-const fleshM = new THREE.MeshPhongMaterial({ color: 0x8c0a12, specular: 0x663333, shininess: 70 });
-const boneM = new THREE.MeshPhongMaterial({ color: 0xe8dcc0, shininess: 40 });
+const fleshM = new THREE.MeshPhongMaterial({ color: 0xffffff, map: meatTex, bumpMap: meatTex, bumpScale: .35, specular: 0x2e1616, shininess: 34 });
+const boneM = new THREE.MeshPhongMaterial({ color: 0xc8bca4, map: boneTex, specular: 0x2a2620, shininess: 14 });
 const glowM = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
 
 // ---------- static geometry batching (few draw calls for Quest) ----------
@@ -325,16 +366,25 @@ function groundAt(x, z, yMax) { let g = -50; for (const b of boxes) if (x > b.mi
 let gameT = 0; // game clock that exists from the start, for timestamps made while the world is built
 const MAXP = 1800, pp = new Float32Array(MAXP * 3), pv = new Float32Array(MAXP * 3), pl = new Float32Array(MAXP), ps = new Float32Array(MAXP);
 let pi = 0;
-const dropM = new THREE.MeshPhongMaterial({ color: 0x6a040c, specular: 0x441414, shininess: 70 });
-const pMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), dropM, MAXP);
+const dropM = new THREE.MeshPhongMaterial({ color: 0x4e0207, specular: 0x3a1818, shininess: 55 });
+const dropGeo = new THREE.IcosahedronGeometry(1, 0); dropGeo.setAttribute('normal', dropGeo.attributes.position.clone()); // round shading on 20 triangles, so drops read as liquid, not gems
+const pMesh = new THREE.InstancedMesh(dropGeo, dropM, MAXP);
 pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pMesh.frustumCulled = false; scene.add(pMesh);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 for (let i = 0; i < MAXP; i++) pMesh.setMatrixAt(i, ZERO);
-const splatMs = [0, 1, 2].map(k => new THREE.MeshPhongMaterial({ color: 0x4a0208, specular: 0x220606, shininess: 50, alphaMap: splatTex(k), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+const splatMs = [0, 1, 2].map(k => new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x1a0808, shininess: 30, alphaMap: splatTex(k), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
 const MAXD = 520, decalSets = splatMs.map(m => { const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), m, MAXD); im.frustumCulled = false; for (let i = 0; i < MAXD; i++) im.setMatrixAt(i, ZERO); im.renderOrder = 2; scene.add(im); return { im, i: 0 }; });
-const poolSet = (() => { const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20), new THREE.MeshPhongMaterial({ color: 0x3a0106, specular: 0x2a0808, shininess: 60, alphaMap: splatTex(2), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 60); im.frustumCulled = false; for (let i = 0; i < 60; i++) im.setMatrixAt(i, ZERO); scene.add(im); return { im, i: 0 }; })();
+const poolSet = (() => { const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20), new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x2a1010, shininess: 45, alphaMap: splatTex(2), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 60); im.frustumCulled = false; for (let i = 0; i < 60; i++) im.setMatrixAt(i, ZERO); scene.add(im); return { im, i: 0 }; })();
 const pools = [];
-const decalT = decalSets.map(() => new Float32Array(MAXD)), poolT = new Float32Array(60); // when each blood mark was made, so old ones can be cleared
+const decalT = decalSets.map(() => new Float32Array(MAXD)), poolT = new Float32Array(60);
+const BL_FRESH = new THREE.Color(0x52030a), BL_DRY = new THREE.Color(0x2a0c08), POOL_FRESH = new THREE.Color(0x3c0207), _bc = new THREE.Color();
+for (const set of decalSets) { for (let i = 0; i < MAXD; i++) set.im.setColorAt(i, BL_FRESH); }
+for (let i = 0; i < 60; i++) poolSet.im.setColorAt(i, POOL_FRESH);
+function ageBlood() { // called once a second: marks darken and turn brown over about a minute and a half
+  decalSets.forEach((set, si) => { const T = decalT[si]; for (let i = 0; i < MAXD; i++) if (T[i]) { const a = Math.min(1, (gameT - T[i]) / 90); set.im.setColorAt(i, _bc.copy(BL_FRESH).lerp(BL_DRY, a * a * (3 - 2 * a))); } set.im.instanceColor.needsUpdate = true; });
+  for (let i = 0; i < 60; i++) if (poolT[i]) poolSet.im.setColorAt(i, _bc.copy(POOL_FRESH).lerp(BL_DRY, Math.min(1, (gameT - poolT[i]) / 120) * .7));
+  poolSet.im.instanceColor.needsUpdate = true;
+} // when each blood mark was made, so old ones can be cleared
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new V3(), _p = new V3(), _n = new V3(), ZAX = new V3(0, 0, 1), YAX = new V3(0, 1, 0);
 let decalBias = 0;
 function splat(p, n, size) {
@@ -343,11 +393,11 @@ function splat(p, n, size) {
   _s.set(size * R(.8, 1.2), size * R(.8, 1.2), 1);
   decalBias = (decalBias + 1) % 200;
   _p.copy(p).addScaledVector(n, 0.003 + decalBias * 0.00001);
-  _m.compose(_p, _q, _s); set.im.setMatrixAt(set.i, _m); set.i = (set.i + 1) % MAXD; set.im.instanceMatrix.needsUpdate = true;
+  _m.compose(_p, _q, _s); set.im.setMatrixAt(set.i, _m); set.im.setColorAt(set.i, _bc.copy(BL_FRESH).multiplyScalar(R(.8, 1.15))); set.im.instanceColor.needsUpdate = true; set.i = (set.i + 1) % MAXD; set.im.instanceMatrix.needsUpdate = true;
 }
 function addPool(x, z, max) {
   const y = groundAt(x, z, 50);
-  const p = { idx: poolSet.i, pos: new V3(x, y + .006, z), size: .05, max, rot: R(0, 6.3) }; poolT[p.idx] = gameT || .001;
+  const p = { idx: poolSet.i, pos: new V3(x, y + .006, z), size: .05, max, rot: R(0, 6.3) }; poolT[p.idx] = gameT || .001; poolSet.im.setColorAt(p.idx, POOL_FRESH); poolSet.im.instanceColor.needsUpdate = true;
   poolSet.i = (poolSet.i + 1) % 60;
   for (let i = pools.length - 1; i >= 0; i--) if (pools[i].idx === p.idx) pools.splice(i, 1);
   pools.push(p);
@@ -403,7 +453,7 @@ function updateBlood(dt) {
     _bv.set(pv[i], pv[i + 1], pv[i + 2]);
     const sp = _bv.length();
     if (sp > .01) _q.setFromUnitVectors(YAX, _bv.multiplyScalar(1 / sp)); else _q.identity();
-    _s.set(ps[k], ps[k] * (1 + Math.min(sp, 6) * .5), ps[k]);
+    _s.set(ps[k] * .9, ps[k] * (1 + Math.min(sp, 6) * .6), ps[k] * .9);
     _m.compose(_bp, _q, _s); pMesh.setMatrixAt(k, _m);
   }
   pMesh.instanceMatrix.needsUpdate = true;
@@ -415,14 +465,14 @@ function updateBlood(dt) {
 // Sinew stretches like melted cheese (its rest length grows as it is pulled), thins out and snaps.
 let gameOn = false;
 const ROPE_KINDS = {
-  sinew: { c: [0x7a0c16, 0xa8343a], r: .0065, plastic: 2.2, grab: false, life: 9, damp: 2.2 },
-  guts: { c: [0xb4505a, 0xd07a80], r: .026, plastic: .25, grab: true, life: 70, damp: 1.6 },
-  nerve: { c: [0xc69a88, 0xd8b4a2], r: .0045, plastic: .8, grab: true, life: 30, damp: 2 },
+  sinew: { c: [0x5e0a10, 0x8a3a36], r: .0065, plastic: 2.2, grab: false, life: 9, damp: 2.2 },
+  guts: { c: [0x8e5a56, 0xa8786e], r: .026, plastic: .25, grab: true, life: 70, damp: 1.6 },
+  nerve: { c: [0xb49882, 0xc8b098], r: .0045, plastic: .8, grab: true, life: 30, damp: 2 },
   // the spine: bone vertebrae (the balls) on a red cord, slides out of the body and keeps its thickness
-  spine: { c: [0xe6dcc4, 0xd2c4a8], cyl: 0x8a1c20, r: .011, ball: 1.9, plastic: 6, grab: true, life: 90, damp: 2.4, rigid: true },
+  spine: { c: [0xc8b898, 0xb4a280], cyl: 0x5a0c10, r: .011, ball: 1.9, plastic: 6, grab: true, life: 90, damp: 2.4, rigid: true },
 };
 const SEGMAX = 2600, ropes = [];
-const ropeM = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x7a4040, shininess: 95 });
+const ropeM = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x3a2222, shininess: 45 });
 const ropeCyl = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true).translate(0, .5, 0), ropeM, SEGMAX);
 const ropeBall = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), ropeM, SEGMAX);
 for (const im of [ropeCyl, ropeBall]) { im.frustumCulled = false; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, new THREE.Color()); scene.add(im); }
@@ -584,10 +634,10 @@ function screenSplat(k) {
   for (let i = 0; i < 3 + k * 12; i++) {
     const x = cx + R(-1, 1) * R(0, 170), y = cy + R(-1, 1) * R(0, 120), rad = R(3, 8 + k * 20);
     // a hard-edged blob made of overlapping drops, with a few specks around it
-    g.fillStyle = `rgba(${Math.floor(R(70, 105))},0,${Math.floor(R(4, 12))},${R(.8, .95)})`;
+    const br = R(40, 85) | 0; g.fillStyle = `rgba(${br},${R(0, 4) | 0},${R(2, 8) | 0},${R(.25, .45)})`; g.beginPath(); g.arc(x, y, rad * R(.9, 1.3), 0, 7); g.fill();
+    g.fillStyle = `rgba(${br},${R(0, 3) | 0},${R(2, 8) | 0},${R(.75, .92)})`;
     for (let j = 0; j < 6; j++) { g.beginPath(); g.arc(x + R(-.5, .5) * rad, y + R(-.5, .5) * rad, rad * R(.35, .7), 0, 7); g.fill(); }
     for (let j = 0; j < 8; j++) { const a = R(0, 6.3), d = rad * R(1, 2.4); g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, R(.8, 2.5), 0, 7); g.fill(); }
-    g.fillStyle = 'rgba(255,120,120,.18)'; g.beginPath(); g.arc(x - rad * .25, y - rad * .25, rad * .18, 0, 7); g.fill();
     if (Math.random() < .45 && scrDrips.length < 40) scrDrips.push({ x, y: y + rad * .3, w: rad * R(.25, .45), v: R(8, 30), life: R(1, 3) });
   }
   scrT.needsUpdate = true; scrPlane.visible = true;
@@ -620,7 +670,7 @@ function wipeScreen(h) {
 function updateScreen(dt) {
   if (!scrPlane.visible) return;
   if (scrDrips.length) {
-    const g = scrC.getContext('2d'); g.fillStyle = 'rgba(95,0,9,.9)';
+    const g = scrC.getContext('2d'); g.fillStyle = 'rgba(62,1,6,.9)';
     for (let i = scrDrips.length - 1; i >= 0; i--) { const d = scrDrips[i]; d.life -= dt; const dy = d.v * dt; g.fillRect(d.x - d.w / 2, d.y, d.w, dy + 1); g.beginPath(); g.arc(d.x, d.y + dy, d.w * .6, 0, 7); g.fill(); d.y += dy; d.v *= .995; if (d.life < 0) scrDrips.splice(i, 1); }
     scrT.needsUpdate = true;
   }
@@ -1545,7 +1595,7 @@ function kill(n) {
   if (n.state !== 'held' && n.state !== 'air') n.state = 'dead';
   n.poolPending = true;
 }
-const heartM = new THREE.MeshPhongMaterial({ color: 0x5c0610, specular: 0x884444, shininess: 90 }), liverM = new THREE.MeshPhongMaterial({ color: 0x3a0a0a, specular: 0x553333, shininess: 80 }), lungM = new THREE.MeshPhongMaterial({ color: 0xc07078, specular: 0x553333, shininess: 40 }), brainM = new THREE.MeshPhongMaterial({ color: 0xd4a0a4, specular: 0x664444, shininess: 60 });
+const heartM = new THREE.MeshPhongMaterial({ color: 0x7a2026, map: organTex, specular: 0x3a2020, shininess: 40 }), liverM = new THREE.MeshPhongMaterial({ color: 0x4a1a16, map: organTex, specular: 0x302020, shininess: 45 }), lungM = new THREE.MeshPhongMaterial({ color: 0x8c5a5e, map: organTex, specular: 0x281818, shininess: 18 }), brainM = new THREE.MeshPhongMaterial({ color: 0xc4a0a0, map: organTex, bumpMap: organTex, bumpScale: .8, specular: 0x302222, shininess: 30 });
 const BRAIN_G = (() => { const g = new THREE.IcosahedronGeometry(1, 2), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 1 + Math.sin(x * 9 + y * 4) * Math.sin(z * 8 - y * 6) * .12; a.setXYZ(i, x * k, y * k * .8, z * k); } g.computeVertexNormals(); return g; })();
 function organ(kind, c, vel) {
   const g = new THREE.Group();
@@ -2640,6 +2690,7 @@ function updateCleanup(dt) {
     if (f.t <= 0) { fading.splice(i, 1); f.done(); } else f.obj.scale.copy(f.s).multiplyScalar(f.t);
   }
   cleanT -= dt; if (cleanT > 0) return; cleanT = 1;
+  ageBlood();
   const old = gameT - CLEAN_AFTER;
   for (const d of debris) if (!d.held && !d.keep && d.born < old) fadeAway(d.obj, () => { if (d.held) return; scene.remove(d.obj); const i = debris.indexOf(d); if (i >= 0) debris.splice(i, 1); });
   for (const n of npcs) {
