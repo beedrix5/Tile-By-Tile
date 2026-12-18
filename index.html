@@ -72,7 +72,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
-          <li>Maps: the red portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall.</li>
+          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
@@ -923,7 +923,7 @@ function portal(x, z, label, color, frameM = stoneM) {
   const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x, 1.6, z + (z > 0 ? -1 : 1)); scene.add(L);
   const p = { tex, label, color }; portals.push(p); return p;
 }
-portal(0, 7.25, 'JUNGLE', '#d0121f', steelM);
+portal(0, 7.25, 'JUNGLE', '#e3b91f', steelM);
 function drawPortal(p, time) {
   const c = p.tex.image, g = c.getContext('2d'), w = c.width, h = c.height;
   g.fillStyle = '#0a0102'; g.fillRect(0, 0, w, h);
@@ -3789,7 +3789,7 @@ function startDesk() {
   yaw = 0; pitch = 0; rig.rotation.set(0, 0, 0); camera.position.set(0, 1.15, 0); rig.position.copy(LOBBY_SPAWN); rig.updateMatrixWorld(true);
   heal(true); teleport(LOBBY_SPAWN, 0);
   try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
-  showMsg('Welcome to the lobby. The red portal behind you leads to the jungle.', 4);
+  showMsg('Welcome to the lobby. The yellow portal behind you leads to the jungle.', 4);
 }
 $('#deskBtn').addEventListener('click', startDesk);
 let vrStarting = false;
@@ -3815,7 +3815,7 @@ async function startVR2(auto) {
     mode = 'vr'; gameOn = true; $('#ui').classList.add('hide');
     camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
     heal(true); teleport(LOBBY_SPAWN, 0); rig.position.y = 0;
-    showMsg('Push the floor with your hands to move. The red portal behind you goes to the jungle.', 6);
+    showMsg('Push the floor with your hands to move. The yellow portal behind you goes to the jungle.', 6);
     session.addEventListener('end', () => { mode = 'menu'; $('#ui').classList.remove('hide'); camera.position.set(0, 1.15, 0); });
   } catch (e) {
     if (auto) return; // no launch session: stay on the menu, the button still works
