@@ -69,6 +69,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Pull the trigger to make a fist. Swing it fast to punch: fists hit harder.</li>
           <li>Monkes are solid: touch or push a head or body and it shoves away from your hand.</li>
           <li>Grab your own arm or head and pull. Yes, really. Grab your own belly with both hands and pull them apart to tear yourself in half: up and down tears you at the waist, side to side splits you down the middle. Grab it with one hand and pull to drag your guts out.</li>
+          <li>Self destruct: press both thumbsticks in at the same time. Three seconds later you burst, and so do monkes standing next to you. Press them again to cancel.</li>
           <li>Blood on your eyes? Wipe your hand across your face, or dunk your head in the jungle pond to wash it all off.</li>
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
@@ -88,7 +89,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>In water, hold Space to swim up and C to dive.</li>
-          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), R heals, M mutes music, Q shows your quests.</li>
+          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
     </div>
@@ -2002,8 +2003,7 @@ function spillOwnGuts(h) {
   showMsg('You pulled your own guts out. B/Y, R on desktop, or the green pad heals you.', 4.5);
 }
 // your body is never drawn, so build a copy of it in your fur where you stand, and rip that the way monkes rip
-function ripSelfInHalf(hA, hB, vert) {
-  if (!self.head) return;
+function selfCopy() {
   const f = selfFwd(), sc = .72 * self.S;
   const n = makeNPC(HEAD.x, HEAD.z, true), fur = self.monster ? monFurM : PFURM;
   n.g.traverse(o => { if (o.isMesh && furMs.includes(o.material)) o.material = fur; });
@@ -2011,7 +2011,12 @@ function ripSelfInHalf(hA, hB, vert) {
   if (shop.hat) n.parts.head.mesh.add(makeHat(shop.hat));
   n.g.updateWorldMatrix(true, true);
   for (const h of HL) releaseHeld(h, true);
-  self.head = false; self.deadT = 5; redSphere.visible = true;
+  self.head = false; self.deadT = 5; self.sdT = 0; redSphere.visible = true;
+  return n;
+}
+function ripSelfInHalf(hA, hB, vert) {
+  if (!self.head) return;
+  const f = selfFwd().clone(), n = selfCopy();
   (vert ? ripVertical : ripInHalf)(n, hA, hB);
   // your arms went with the halves: they drop away from your eyes and you watch yourself fall apart
   for (const h of HL) {
@@ -2023,8 +2028,51 @@ function ripSelfInHalf(hA, hB, vert) {
   screenSplat(1); setTimeout(() => screenSplat(1), 250); buzz(hands.left, 1, 600); buzz(hands.right, 1, 600); bump('self');
   showMsg(vert ? 'YOU SPLIT YOURSELF DOWN THE MIDDLE' : 'YOU TORE YOURSELF IN HALF', 4.5);
 }
+// self destruct: a three second countdown, then you burst like a thrown monke and take the monkes next to you with you
+function beep(freq, len = .12, vol = .12) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len + .02); } catch (e) { }
+}
+function toggleSelfDestruct() {
+  if (!self.head) return;
+  if (self.sdT > 0) { self.sdT = 0; beep(330, .25); showMsg('Self destruct cancelled.', 2); return; }
+  self.sdT = 3.0; self.sdShown = 4; beep(880);
+  showMsg('SELF DESTRUCT IN 3', 1.2);
+}
+function updateSelfDestruct(dt) {
+  if (!(self.sdT > 0)) return;
+  if (!self.head) { self.sdT = 0; return; }
+  self.sdT -= dt;
+  const k = Math.ceil(self.sdT);
+  if (k < self.sdShown && k > 0) { self.sdShown = k; showMsg('SELF DESTRUCT IN ' + k, 1.2); beep(880 + (3 - k) * 220); }
+  const urgency = 1 - self.sdT / 3;
+  for (const h of HL) if (h.intact) buzz(h, .2 + urgency * .8, 30);
+  if (Math.random() < dt * (2 + urgency * 10)) blood(HEAD.clone().add(new V3(R(-.1, .1), -.25, R(-.1, .1))), null, 2, 0, .4);
+  if (self.sdT <= 0) selfDestruct();
+}
+function selfDestruct() {
+  if (!self.head) return;
+  const c = HEAD.clone().add(new V3(0, -.35 * self.S, 0));
+  const n = selfCopy();
+  for (const h of HL) { h.intact = false; h.vis.visible = false; h.arm.visible = false; h.touching = false; }
+  beep(1600, .4, .18);
+  explode(n, new V3(0, 3, 0));
+  // the blast: monkes right next to you burst too, the ones a little further away get thrown
+  for (const m of npcs.slice()) {
+    if (m.removed || m === n) continue;
+    const t = m.parts.torso.attached ? partCenter(m.parts.torso, new V3()) : m.g.position.clone();
+    const d = t.distanceTo(c); if (d > 3) continue;
+    const out = t.clone().sub(c); out.y = Math.max(out.y, .3); out.normalize();
+    if (d < 1.4) explode(m, out.multiplyScalar(6));
+    else hitNPC(t, .35, out.multiplyScalar(8 * (1.3 - d / 3)), null, true);
+  }
+  blood(c, null, 300, 0, 7); screenSplat(1); setTimeout(() => screenSplat(1), 120); setTimeout(() => screenSplat(1), 300);
+  sfx('crunch', 1, c, .6); sfx('splash', 1, c, .6);
+  self.deadT = 5; bump('self');
+  showMsg('BOOM. You self destructed.', 4.5);
+}
 function heal(silent) {
-  self.gutsOut = false;
+  self.gutsOut = false; self.sdT = 0;
   for (const h of HL) { h.intact = true; h.vis.visible = true; h.arm.visible = true; h.gore = 0; }
   self.head = true; redSphere.visible = false; try { net.hp = self.monster ? 30 : 8; } catch (e) { }
   for (let i = emitters.length - 1; i >= 0; i--) if (emitters[i].self) emitters.splice(i, 1);
@@ -2215,6 +2263,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { musicOn = !musicOn; showMsg(musicOn ? 'Music on' : 'Music off', 1.5); }
   if (e.code === 'KeyH' && self.head && hands.right.intact) { releaseHeld(hands.right, true); ripOwnHead(hands.right); }
   if (e.code === 'KeyJ' && hands.left.intact && hands.right.intact) { releaseHeld(hands.right, true); ripOwnArm(hands.left, hands.right); }
+  if (e.code === 'KeyX') toggleSelfDestruct();
   if (e.code === 'KeyG' && self.head && !self.gutsOut) { const h = hands.right.intact ? hands.right : hands.left.intact ? hands.left : null; if (h) releaseHeld(h, true); spillOwnGuts(h); }
   if (e.code === 'KeyT' && self.head && hands.left.intact && hands.right.intact) {
     // the hands grab your sides (or top and bottom) and pull
@@ -2247,6 +2296,7 @@ function readVRInput() {
     h.grip = !!(b[1] && b[1].value > .5);
     h.trigger = b[0] ? b[0].value : 0;
     h.btn = !!(b[5] && b[5].pressed);
+    h.stick = !!(b[3] && b[3].pressed);
     h.stickX = ax.length >= 4 ? ax[2] : (ax[0] || 0);
   }
 }
@@ -2453,6 +2503,7 @@ function updateHands(dt) {
     if (h.intact) { updateHeld(h, dt); punch(h); }
     if (vr && h.btn && !h.btnPrev) respawn();
     h.btnPrev = h.btn;
+    if (vr && h === hands.right) { const both = hands.left.stick && hands.right.stick; if (both && !self.sdPrev) toggleSelfDestruct(); self.sdPrev = both; }
     // trigger = fist; gripping or holding something closes the hand part way
     let want = Math.max(h.trigger, h.held ? (h.held.type === 'rope' ? .75 : .6) : h.grip ? .45 : 0);
     if (!vr && h.punchT > 0) want = 1;
@@ -2831,6 +2882,7 @@ function loop() {
   else { menuYaw += dt * .08; rig.rotation.y = menuYaw; camera.rotation.set(-.05, 0, 0); camera.position.set(0, 1.4, 0); rig.position.set(0, 0, 1); rig.updateMatrixWorld(true); }
   if (mode !== 'menu') {
     updateHands(dt);
+    updateSelfDestruct(dt);
     if (!self.head) { self.deadT -= dt; redSphere.material.opacity = .45 + Math.sin(now * 10) * .15; if (self.deadT <= 0) respawn(); }
     checkZones();
   } else camera.getWorldPosition(HEAD);
