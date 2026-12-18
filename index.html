@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0c0b06">
-<meta name="claude:search" content="A dark horror WebXR VR game for Meta Quest and desktop: you are a legless monke who moves by pushing off the ground and walls with your arms. Start in an abandoned, flickering facility lobby, step through a portal into a foggy moonlit jungle and rip the arms and heads off NPC monkes, throw their bodies, or tear off your own limbs. Glossy cartoon blood and gore, low-poly style, similar to gorilla-tag fan games.">
+<meta name="claude:search" content="A dark horror WebXR VR game for Meta Quest and desktop: you are a legless monke who moves by pushing off the ground and walls with your arms. Start in an abandoned, flickering facility lobby, step through a portal into a foggy moonlit jungle and rip the arms and heads off NPC monkes, throw their bodies, or tear your own limbs off and rip yourself in half. Dark, realistic blood and gore on low-poly monkes, similar to gorilla-tag fan games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -68,7 +68,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Throw ripped limbs, heads and organs at other monkes to hurt them.</li>
           <li>Pull the trigger to make a fist. Swing it fast to punch: fists hit harder.</li>
           <li>Monkes are solid: touch or push a head or body and it shoves away from your hand.</li>
-          <li>Grab your own arm or head and pull. Yes, really.</li>
+          <li>Grab your own arm or head and pull. Yes, really. Grab your own belly with both hands and pull them apart to tear yourself in half: up and down tears you at the waist, side to side splits you down the middle. Grab it with one hand and pull to drag your guts out.</li>
           <li>Blood on your eyes? Wipe your hand across your face, or dunk your head in the jungle pond to wash it all off.</li>
           <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
           <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
@@ -88,11 +88,11 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>In water, hold Space to swim up and C to dive.</li>
-          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, R heals, M mutes music, Q shows your quests.</li>
+          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
     </div>
-    <p class="note">Contains lots of cartoon blood and dismemberment (PG-13). The portal to the jungle is behind you when you spawn.</p>
+    <p class="note">Contains lots of blood and dismemberment. The portal to the jungle is behind you when you spawn.</p>
     <p class="note">Trees, bushes and rocks: <a href="https://quaternius.com" style="color:inherit">Ultimate Stylized Nature by Quaternius</a>, CC0 (public domain).</p>
     <p class="note">Music: "Nocturnal" by Holizna and "Creepy Ambient Loop" by epb9000. Sounds: rubberduck's CC0 creature and splash packs and TokyoGeisha's "58 Random Sound Effects". All CC0, from OpenGameArt.org.</p>
   </div>
@@ -1984,7 +1984,47 @@ function ripOwnHead(holder) {
   redSphere.visible = true; buzz(hands.left, 1, 500); buzz(hands.right, 1, 500); bump('self');
   showMsg('YOU RIPPED YOUR OWN HEAD OFF', 4.5); quest('selfHead');
 }
+// ---------- tearing yourself apart: everything you can do to a monke, you can do to you ----------
+const _sfw = new V3();
+function selfFwd() { _sfw.set(0, 0, -1).applyQuaternion(HEADQ); _sfw.y = 0; return _sfw.lengthSq() < 1e-4 ? _sfw.set(0, 0, -1) : _sfw.normalize(); }
+function bellyPt(out) { return out.copy(HEAD).add(new V3(0, -.46 * self.S, 0)).addScaledVector(selfFwd(), .1 * self.S); }
+function spillOwnGuts(h) {
+  if (!self.head || self.gutsOut) return; self.gutsOut = true;
+  const bv = new V3(), pin = () => self.head && self.gutsOut ? bellyPt(bv) : null;
+  const c = bellyPt(new V3()), out = selfFwd().clone();
+  // one loop comes out in your hand, the rest slops down your front
+  const r = makeRope('guts', pin, h ? () => h.pos : c.clone().addScaledVector(out, .3), 24, { len: R(.9, 1.3), vel: out.clone().multiplyScalar(1.2) });
+  if (r) { r.snapLen = R(2.2, 3); if (h) { h.held = { type: 'rope', fn: r.pins[r.pins.length - 1] }; } }
+  const r2 = makeRope('guts', pin, c.clone().add(new V3(R(-.1, .1), -.15, 0)).addScaledVector(out, .2), 22, { len: R(.7, 1.1), vel: out.clone().add(new V3(0, -.5, 0)), jit: 1.5 }); if (r2) r2.snapLen = R(2, 2.8);
+  blood(c, out, 90, 2, 1.2); screenSplat(.35); splatSound(.9, c, 600); sfx('slime', .9, c, .7); scream(.9, null, .75);
+  emitters.push({ fn: () => bellyPt(new V3()), dirFn: () => selfFwd().clone().add(new V3(0, -.6, 0)), until: now + 8, rate: 1, self: true });
+  if (h) buzz(h, 1, 250); bump('self');
+  showMsg('You pulled your own guts out. B/Y, R on desktop, or the green pad heals you.', 4.5);
+}
+// your body is never drawn, so build a copy of it in your fur where you stand, and rip that the way monkes rip
+function ripSelfInHalf(hA, hB, vert) {
+  if (!self.head) return;
+  const f = selfFwd(), sc = .72 * self.S;
+  const n = makeNPC(HEAD.x, HEAD.z, true), fur = self.monster ? monFurM : PFURM;
+  n.g.traverse(o => { if (o.isMesh && furMs.includes(o.material)) o.material = fur; });
+  n.g.scale.setScalar(sc); n.g.rotation.y = Math.atan2(f.x, f.z); n.g.position.set(HEAD.x, HEAD.y - .78 * sc, HEAD.z); n.sh.visible = false; n.pitch = 1;
+  if (shop.hat) n.parts.head.mesh.add(makeHat(shop.hat));
+  n.g.updateWorldMatrix(true, true);
+  for (const h of HL) releaseHeld(h, true);
+  self.head = false; self.deadT = 5; redSphere.visible = true;
+  (vert ? ripVertical : ripInHalf)(n, hA, hB);
+  // your arms went with the halves: they drop away from your eyes and you watch yourself fall apart
+  for (const h of HL) {
+    const H = h.held; h.held = null;
+    if (H && H.type === 'debris') { const d = H.d; d.held = null; d.rest = false; const v = d.obj.position.clone().sub(HEAD); v.y = 0; v.addScaledVector(f, .25); if (v.lengthSq() < 1e-4) v.copy(f); v.normalize().multiplyScalar(R(1.7, 2.3)); v.y = R(.8, 1.3); d.vel.copy(v); d.ang.set(R(-4, 4), R(-4, 4), R(-4, 4)); }
+    h.intact = false; h.vis.visible = false; h.arm.visible = false; h.touching = false;
+  }
+  emitters.push({ fn: () => HEAD.clone().add(new V3(0, -.3, 0)), dirFn: () => new V3(0, 1, 0), until: now + 3, rate: 2, self: true });
+  screenSplat(1); setTimeout(() => screenSplat(1), 250); buzz(hands.left, 1, 600); buzz(hands.right, 1, 600); bump('self');
+  showMsg(vert ? 'YOU SPLIT YOURSELF DOWN THE MIDDLE' : 'YOU TORE YOURSELF IN HALF', 4.5);
+}
 function heal(silent) {
+  self.gutsOut = false;
   for (const h of HL) { h.intact = true; h.vis.visible = true; h.arm.visible = true; h.gore = 0; }
   self.head = true; redSphere.visible = false; try { net.hp = self.monster ? 30 : 8; } catch (e) { }
   for (let i = emitters.length - 1; i >= 0; i--) if (emitters[i].self) emitters.splice(i, 1);
@@ -2035,6 +2075,7 @@ function tryGrab(h, desk) {
   remoteGrabCandidates(score, (s, b) => { if (s < bd) { bd = s; best = b; } });
   shopGrabCandidates(score, (s, b) => { if (s < bd) { bd = s; best = b; } });
   mineGrabCandidates(score, (s, b) => { if (s < bd) { bd = s; best = b; } });
+  if (!best && !desk && self.head && !h.touching && h.pos.distanceTo(bellyPt(tmpC)) < .17 * self.S) { h.held = { type: 'selfBody', start: h.pos.clone() }; buzz(h, .4, 40); return; }
   if (!best) { if (desk) h.punchT = .28; return; }
   if (desk) h.pos.copy(best.c);
   if (best.rp) { h.held = { type: 'remote', rp: best.rp, part: best.part }; buzz(h, .6, 60); return; }
@@ -2117,6 +2158,22 @@ function updateHeld(h, dt) {
   } else if (H.type === 'selfHead') {
     if (!self.head) { h.held = null; return; }
     if (h.pos.distanceTo(HEAD) - H.start > .22) ripOwnHead(h);
+  } else if (H.type === 'selfBody') {
+    if (!self.head) { h.held = null; return; }
+    const o = other(h);
+    if (o.held && o.held.type === 'selfBody') {
+      // both hands on your belly: pull them apart. Up and down tears you at the waist, side to side splits you down the middle
+      if (H.pair == null) { H.pair = h.pos.distanceTo(o.pos); o.held.pair = H.pair; }
+      const stretch = h.pos.distanceTo(o.pos) - H.pair;
+      buzz(h, clamp(stretch * 4, .1, 1), 16);
+      if (stretch > .05 && Math.random() < dt * 15) blood(bellyPt(new V3()), null, 2, 0, .6);
+      if (stretch > .05 && Math.random() < dt * 1.2) scream(.7, null, .8);
+      if (stretch > .24 && h === hands.left) { const d = h.pos.clone().sub(o.pos); ripSelfInHalf(h, o, Math.abs(d.y) < Math.hypot(d.x, d.z)); }
+    } else {
+      H.pair = null;
+      const dist = h.pos.distanceTo(H.start); buzz(h, clamp(dist * 4, .05, .8), 16);
+      if (dist > .28) { h.held = null; spillOwnGuts(h); }
+    }
   } else if (H.type === 'selfArm') {
     if (!H.o.intact) { h.held = null; return; }
     if (h.pos.distanceTo(H.o.pos) - H.start > .3) ripOwnArm(H.o, h);
@@ -2158,6 +2215,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { musicOn = !musicOn; showMsg(musicOn ? 'Music on' : 'Music off', 1.5); }
   if (e.code === 'KeyH' && self.head && hands.right.intact) { releaseHeld(hands.right, true); ripOwnHead(hands.right); }
   if (e.code === 'KeyJ' && hands.left.intact && hands.right.intact) { releaseHeld(hands.right, true); ripOwnArm(hands.left, hands.right); }
+  if (e.code === 'KeyG' && self.head && !self.gutsOut) { const h = hands.right.intact ? hands.right : hands.left.intact ? hands.left : null; if (h) releaseHeld(h, true); spillOwnGuts(h); }
+  if (e.code === 'KeyT' && self.head && hands.left.intact && hands.right.intact) {
+    // the hands grab your sides (or top and bottom) and pull
+    const f = selfFwd().clone(), r = new V3(-f.z, 0, f.x), b = bellyPt(new V3());
+    if (e.shiftKey) { hands.left.pos.copy(b).addScaledVector(r, -.2); hands.right.pos.copy(b).addScaledVector(r, .2); }
+    else { hands.left.pos.copy(b).add(new V3(0, .2, 0)); hands.right.pos.copy(b).add(new V3(0, -.2, 0)); }
+    ripSelfInHalf(hands.left, hands.right, e.shiftKey);
+  }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 let yaw = 0, pitch = 0;
