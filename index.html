@@ -4190,7 +4190,7 @@ function drawShopTag(sl) {
   };
 }
 function buildShopTags() {
-  for (const sl of shopSlots) shopTags.push(sign(512, 180, .95, new V3(sl.x, 2.05, sl.z), sl.rot, drawShopTag(sl)));
+  for (const sl of shopSlots) shopTags.push(sign(512, 180, .95, new V3(sl.pos.x, 2.05, sl.z), sl.rot, drawShopTag(sl)));
   coinSign = sign(1024, 300, 3, new V3(-29.8, 3.35, 2.5), Math.PI / 2, (g, w, h) => {
     g.fillStyle = '#100e12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
     g.fillStyle = '#ffd23f'; g.font = '800 104px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText(`${shop.coins} COINS`, w / 2, 130);
