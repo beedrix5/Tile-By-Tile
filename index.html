@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0c0b06">
-<meta name="claude:search" content="A dark horror WebXR VR game for Meta Quest and desktop: you are a legless monke who moves by pushing off the ground and walls with your arms. Start in an abandoned, flickering facility lobby, step through a portal into a foggy moonlit jungle and rip the arms and heads off NPC monkes, throw their bodies, or tear your own limbs off and rip yourself in half. Dark, realistic blood and gore on low-poly monkes, similar to gorilla-tag fan games.">
+<meta name="claude:search" content="A dark horror WebXR VR game for Meta Quest and desktop: you are a legless monke who moves by pushing off the ground and walls with your arms. Start in a huge abandoned facility, pick a map like the foggy moonlit jungle and rip the arms and heads off NPC monkes, throw their bodies, or tear your own limbs off and rip yourself in half. Dark, realistic blood and gore on low-poly monkes, similar to gorilla-tag fan games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -50,6 +50,18 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
 #cross{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid var(--bone);border-radius:50%;opacity:.8}
 #tip{position:absolute;left:12px;bottom:12px;font-size:13px;background:rgba(18,16,6,.8);padding:8px 12px;border-radius:8px;max-width:calc(100% - 24px)}
 @media(max-width:700px){#ui{background:rgba(12,11,6,.92);align-items:flex-start}}
+#mapMenu{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:16px}
+#mapMenu .box{width:min(760px,100%);max-height:100%;overflow:auto;background:var(--night);color:var(--bone);border:2px solid var(--blood);border-radius:14px;padding:22px;font:16px/1.5 Rubik,sans-serif}
+#mapMenu h2{margin:0 0 4px;font-size:26px;color:var(--blood)}
+#mapMenu p{margin:0 0 14px;font-size:14px;opacity:.85}
+#mmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#mapMenu button.map{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 8px 10px;min-height:0;background:#17150c;color:var(--bone);border:2px solid var(--c);box-shadow:none;font-size:17px}
+#mapMenu button.map:hover{background:#2a2614}
+#mapMenu button.map.lock{opacity:.55}
+#mapMenu button.map canvas{position:static;inset:auto;display:block;width:100%;max-width:112px;height:auto;aspect-ratio:160/140}
+#mapMenu button.map small{font:600 13px Rubik,sans-serif;color:var(--glow)}
+#mapMenu .row{display:flex;margin-top:14px}
+#mapMenu .row button{min-height:44px;font-size:16px;padding:0 18px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -83,18 +95,19 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Pull the trigger to make a fist. Swing it fast to punch: fists hit harder.</li>
           <li>Monkes are solid: touch or push a head or body and it shoves away from your hand.</li>
           <li>Grab your own arm or head and pull. Yes, really. Grab your own belly with both hands and pull them apart to tear yourself in half: up and down tears you at the waist, side to side splits you down the middle. Grab it with one hand and pull to drag your guts out.</li>
-          <li>Chainsaw: it sits on the stand by the heal pad in the lobby. Hold the trigger to rev it and push it into a monke. Hold the blade upright to split them down the middle, flat to cut them at the waist. It goes through portals with you.</li>
+          <li>Chainsaw: it sits on its stand in the lobby's PRACTICE room. Hold the trigger to rev it and push it into a monke. Hold the blade upright to split them down the middle, flat to cut them at the waist. It goes through portals with you.</li>
           <li>Wrist menu: turn your left palm toward your face. It shows your room code, lets you type a friend's code, make a private room and switch voice chat. Poke the buttons with your right hand.</li>
           <li>Voice chat (GitHub version and the app): press A or X to turn it on, then A or X mutes and unmutes. You hear monkes near you, louder the closer they are.</li>
           <li>Self destruct: press both thumbsticks in at the same time. Three seconds later you burst, and so do monkes standing next to you. Press them again to cancel.</li>
           <li>Blood on your eyes? Wipe your hand across your face, or dunk your head in the jungle pond to wash it all off.</li>
-          <li>B or Y: heal and go back to the lobby. Right stick: turn.</li>
-          <li>Quests: the QUESTS board on the lobby's right wall shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
-          <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend coins at the mall: every shop has an item out front. Grab it to buy it, wear it, or take it off. The statue on the fountain shows your look.</li>
-          <li>Maps: the yellow portal goes to the jungle, the blue one to the caves, and the pink one (on the back wall) to the mall. Walk through the doorway in the back wall into the portal hall for three more: the butcher's meat plant, the abandoned hospital and the snowy forest, and three more on its other walls: the carnival, the city rooftops and the desert canyon. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
+          <li>Y (left controller): the map menu. Poke a map with either hand to go there. B: heal and go back to the lobby. Right stick: turn.</li>
+          <li>Quests: the QUESTS board in the start room shows your goals, like ripping 10 heads off. Finish one and a harder one takes its place.</li>
+          <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend them in the lobby's SHOP, down the corridor on the left: grab an item to buy it, wear it, or take it off. The statue at the back shows your look.</li>
+          <li>The computer in the start room: poke its screen to change your fur colour, set the name other players see over your head, or join a room with a code.</li>
+          <li>Maps: there are 9, plus Be the Monster: the jungle, caves, mall, butcher's meat plant, hospital, snowy forest, carnival, city rooftops and desert canyon. Open the map menu and pick one. Each map has a portal back to the lobby. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
-          <li>Be the Monster (multiplayer only): go through the purple MONSTER portal behind the spawn. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
+          <li>Be the Monster (multiplayer only): pick MONSTER in the map menu. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
           <li>Multiplayer: everyone who picks the same online room on the menu shows up as a monke (on claude.ai: everyone with the page open there). Punch their head to knock it off, or grab their head or hand and pull to rip it off.</li>
         </ul>
       </div>
@@ -106,12 +119,12 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Let go of the button to throw. Click a body with one button, then hold the other too, to rip it in half. Hold Shift as you click the second time to split it down the middle instead.</li>
           <li>In the caves, hold the pickaxe with one button and click the other to swing it at ore. F puts the bag you hold on your back, and puts ore you hold or ore near you in it. Shift+F takes the bag off.</li>
           <li>In water, hold Space to swim up and C to dive.</li>
-          <li>Chainsaw (on the stand by the heal pad in the lobby): click it to pick it up, hold the other button to rev it, and walk into a monke. Hold Shift to turn the blade upright and split them down the middle.</li>
-          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. Tab opens the online menu: see your room code, type in a friend's, or turn on voice chat. V mutes voice chat. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
+          <li>Chainsaw (on its stand in the lobby's PRACTICE room): click it to pick it up, hold the other button to rev it, and walk into a monke. Hold Shift to turn the blade upright and split them down the middle.</li>
+          <li>E wipes blood off your eyes. The jungle pond washes you clean: jump in the deep middle. L opens the map menu. Look at the computer's screen and left click to press its buttons. Tab opens the online menu: see your room code, type in a friend's, or turn on voice chat. V mutes voice chat. J rips your own arm off, H rips your head off, G pulls your guts out, T tears you in half (Shift+T splits you down the middle), X self destructs (X again cancels), R heals, M mutes music, Q shows your quests.</li>
         </ul>
       </div>
     </div>
-    <p class="note">Contains lots of blood and dismemberment. The portal to the jungle is behind you when you spawn.</p>
+    <p class="note">Contains lots of blood and dismemberment.</p>
     <p class="note">Trees, bushes and rocks: <a href="https://quaternius.com" style="color:inherit">Ultimate Stylized Nature by Quaternius</a>, CC0 (public domain).</p>
     <p class="note">Music: "Nocturnal" by Holizna and "Creepy Ambient Loop" by epb9000. Sounds: rubberduck's CC0 creature and splash packs and TokyoGeisha's "58 Random Sound Effects". All CC0, from OpenGameArt.org.</p>
   </div>
@@ -133,6 +146,14 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
     </div>
     <p class="small" id="nmArt" hidden>You're playing on Claude Artifacts, so there are no room codes here: everyone with this page open on claude.ai plays together. To play with friends using codes, use the GitHub version: <a href="https://beedrix5.github.io/Tile-By-Tile/" target="_blank" rel="noopener">beedrix5.github.io/Tile-By-Tile</a></p>
     <div class="row"><button id="nmClose" type="button" class="vr">Back to the game</button></div>
+  </div>
+</div>
+<div id="mapMenu" hidden role="dialog" aria-modal="true" aria-labelledby="mmTitle">
+  <div class="box">
+    <h2 id="mmTitle">Maps</h2>
+    <p>Pick a map to go there. L or Esc closes this menu.</p>
+    <div id="mmGrid"></div>
+    <div class="row"><button id="mmClose" type="button" class="vr">Back to the game</button></div>
   </div>
 </div>
 <div id="hud" class="hide"><div id="cross"></div><div id="tip">Click to grab the mouse · Esc to free it</div></div>
@@ -751,7 +772,7 @@ function updateMusic(dt) {
   if (!music.lobby) return;
   const zk = zoneKey(HEAD.x); if (mode !== 'menu' && zk !== self.lastZone) { self.lastZone = zk; questVisit(zk); }
   const j = zk === 'jungle' || zk === 'caves' || zk === 'pit' || zk === 'snow' || zk === 'desert' ? 1 : 0;
-  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : zk === 'city' || zk === 'desert' ? .032 : zk === 'carnival' ? .04 : .05) - scene.fog.density) * Math.min(1, dt * 2);
+  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : zk === 'city' || zk === 'desert' ? .032 : zk === 'carnival' ? .04 : zk === 'lobby' ? .022 : .05) - scene.fog.density) * Math.min(1, dt * 2);
   for (const k in music) { const a = music[k], want = musicOn && mode !== 'menu' ? (k === 'jungle' ? j * .45 : (1 - j) * .4) : 0; a.volume = clamp(a.volume + clamp(want - a.volume, -dt * .35, dt * .35), 0, 1); }
 }
 const HEAD = new V3(), HEADQ = new THREE.Quaternion();
@@ -896,47 +917,17 @@ function lantern(x, y, z, hanging) {
   flickers.push({ L, flame, base: 2.6, ph: R(0, 10) });
 }
 
-// ---------- LOBBY: an abandoned facility at the origin ----------
-const LOBBY_SPAWN = new V3(0, 0, 3), ARENA_SPAWN = new V3(100, 0, 25);
-addBox(0, -1, 0, 14, 1, 14, tileM, false, 2.4);
-addBox(-4.75, 0, -7.25, 5.5, 5, .5, concreteM, false, 3); addBox(4.75, 0, -7.25, 5.5, 5, .5, concreteM, false, 3); // the back wall, with a doorway
-addBox(0, 3, -7.25, 4, 2, .5, concreteM, false, 3);                                                                   // into the portal hall
-addBox(-7.25, 0, 0, .5, 5, 15, concreteM, false, 3);
-addBox(7.25, 0, 0, .5, 5, 15, concreteM, false, 3);
-addBox(-4.35, 0, 7.25, 6.3, 5, .5, concreteM, false, 3);
-addBox(4.35, 0, 7.25, 6.3, 5, .5, concreteM, false, 3);
-addBox(0, 3.4, 7.25, 2.4, 1.6, .5, concreteM, false, 3);
-addBox(0, 0, 8.2, 3, 3.4, .4, mat(0x0a0a0a));
-addBox(0, 5, 0, 15, .4, 15, steelDarkM, false, 1.5);
-// steel I-beams across the ceiling
-for (let x = -6; x <= 6; x += 3) { addBox(x, 4.64, 0, .1, .36, 14.5, steelM, true, 1); addBox(x, 4.6, 0, .34, .06, 14.5, steelM, true, 1); addBox(x, 4.94, 0, .34, .06, 14.5, steelM, true, 1); }
-// steel pillars in the corners with hazard-striped feet
-for (const [x, z] of [[-6.9, -6.9], [6.9, -6.9], [-6.9, 6.9], [6.9, 6.9]]) { addBox(x, 0, z, .45, 5, .45, steelM, true, 1); addBox(x, 0, z, .5, .9, .5, hazardM, true, 1); }
-// a dark steel skirting along the walls
-addBox(-4.5, 0, -6.97, 5, .22, .06, steelDarkM, true, 1); addBox(4.5, 0, -6.97, 5, .22, .06, steelDarkM, true, 1); addBox(-6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1); addBox(6.97, 0, 0, .06, .22, 14, steelDarkM, true, 1);
-// pipes along the back and left walls, with brackets and a valve
-{
-  const cyl = (r, l) => new THREE.CylinderGeometry(r, r, l, 8);
-  for (const [y, r] of [[4.15, .09], [4.4, .06]]) {
-    addStatic(cyl(r, 14), pipeM, new V3(0, y, -6.85), new THREE.Euler(0, 0, Math.PI / 2));
-    addStatic(cyl(r, 14), pipeM, new V3(-6.85, y, 0), new THREE.Euler(Math.PI / 2, 0, 0));
-  }
-  for (let t = -6; t <= 6; t += 2) { addBox(t, 4.05, -6.93, .08, .45, .16, steelDarkM, true, 1); addBox(-6.93, 4.05, t, .16, .45, .08, steelDarkM, true, 1); }
-  addStatic(cyl(.07, 4.15), pipeM, new V3(-6.6, 2.07, -6.85));                             // a pipe coming down the corner
-  addStatic(new THREE.TorusGeometry(.16, .025, 6, 14), mat(0xa01818), new V3(-6.6, 1.5, -6.7)); // valve wheel
-  addStatic(cyl(.12, .3), pipeM, new V3(-6.6, .15, -6.85));
-}
+// ---------- LOBBY: a huge abandoned facility at the origin ----------
+// You start in a room with big windows. It opens onto a long corridor with the SHOP on the left and the PRACTICE room
+// on the right, and the corridor opens onto the main hall: a catwalk, shipping containers and crates to climb.
+const LOBBY_SPAWN = new V3(0, 0, 24), ARENA_SPAWN = new V3(100, 0, 25);
+const SHOP_ROOM = { x0: -30, x1: -12.25, z0: -7.75, z1: 12 }, PRACTICE_ROOM = { x0: 12.25, x1: 30, z0: -7.75, z1: 12 };
+const inRoom = (r, p) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1 && p.y < 6;
 // hazard stripes on the floor in front of each portal
 function hazardStrip(x, z, len, rotY = 0) {
   const g = new THREE.PlaneGeometry(len, .26), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len);
   addStatic(g, hazardM, new V3(x, .012, z), new THREE.Euler(-Math.PI / 2, 0, rotY));
 }
-hazardStrip(0, 6.55, 3.2); hazardStrip(-4.2, 6.25, 3.2); hazardStrip(4.2, 6.25, 3.2); hazardStrip(5.35, -6.25, 3.2);
-// metal crates and a steel catwalk ledge, for climbing practice
-addBox(-4.6, 0, -4.6, 1.3, 1.3, 1.3, steelM, false, 1.3);
-addBox(-5.9, 0, -5.9, 1.3, 2.6, 1.3, steelM, false, 1.3);
-addBox(-4.6, 1.3, -5.9, 1.3, .3, 1.3, steelDarkM, false, 1.3);
-addBox(-6.4, 2.4, -2, 1.2, .3, 4, steelDarkM, false, 1);
 // flickering fluorescent tubes
 function fluoro(x, y, z) {
   addBox(x, y, z, 1.5, .08, .32, steelDarkM, true, 1);
@@ -944,9 +935,6 @@ function fluoro(x, y, z) {
   const L = new THREE.PointLight(0xd8f0ff, 2.2, 16, 1.4); L.position.set(x, y - .35, z); scene.add(L);
   flickers.push({ L, flame: tube, base: 2.2, ph: R(0, 10), tube: true });
 }
-fluoro(0, 4.52, 0);
-fluoro(-4.5, 4.52, 4.5);
-fluoro(4.5, 4.52, -3);
 // portals
 const portals = [];
 function portal(x, z, label, color, frameM = stoneM, lit = true, rot = z > 0 ? Math.PI : 0) {
@@ -961,7 +949,6 @@ function portal(x, z, label, color, frameM = stoneM, lit = true, rot = z > 0 ? M
   if (lit) { const L = new THREE.PointLight(new THREE.Color(color), .9, 6, 2); L.position.set(x + nx, 1.6, z + nz); scene.add(L); }
   const p = { tex, label, color }; portals.push(p); return p;
 }
-portal(0, 7.25, 'JUNGLE', '#e3b91f', steelM);
 function drawPortal(p, time) {
   const c = p.tex.image, g = c.getContext('2d'), w = c.width, h = c.height;
   g.fillStyle = '#0a0102'; g.fillRect(0, 0, w, h);
@@ -1049,12 +1036,180 @@ function drawPortalIcon(g, label, t) {
 // heal pad
 const healTex = canvasTex(256, 256, (g, w, h) => { blot(g, 128, 128, 128, 'rgba(60,255,140,.9)'); g.fillStyle = '#e8fff0'; g.fillRect(108, 58, 40, 140); g.fillRect(58, 108, 140, 40); }, {});
 const healPad = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: healTex, transparent: true, toneMapped: false, depthWrite: false }));
-healPad.rotation.x = -Math.PI / 2; healPad.position.set(-4.5, .02, 4); scene.add(healPad);
-const HEAL_AT = new V3(-4.5, 0, 4);
-// the MONSTER portal: opens only when another player is here
-const monPortal = portal(4.2, 6.95, 'LOCKED', '#8a1cff', steelM);
-portal(-4.2, 6.95, 'CAVES', '#2ab8ff', steelM);
-portal(5.35, -6.95, 'MALL', '#ff4fc8', steelM);
+healPad.rotation.x = -Math.PI / 2; scene.add(healPad);
+const HEAL_AT = new V3(15.5, 0, -4.5);
+healPad.position.set(HEAL_AT.x, .02, HEAL_AT.z);
+// a hanging industrial lamp: the big hall is too big for tubes
+const shadeM = lam(0x3a3c40, metalTex, { side: THREE.DoubleSide });
+function bigLamp(x, y, z, dist = 28, I = 2.3) {
+  addBox(x, y + .2, z, .05, 9.8 - y, .05, steelDarkM, true, 1);
+  addStatic(new THREE.CylinderGeometry(.16, .62, .42, 12, 1, true), shadeM, new V3(x, y, z));
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.17, 10, 8), glowM(0xfff0d0)); bulb.position.set(x, y - .14, z); scene.add(bulb);
+  const L = new THREE.PointLight(0xffe6c4, I, dist, 1.1); L.position.set(x, y - .6, z); scene.add(L);
+  flickers.push({ L, flame: bulb, base: I, ph: R(0, 10), tube: true });
+}
+// shipping containers: ribbed steel boxes, good for climbing
+const ribTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x, 0, 5, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 7, 0, 3, h); }
+  tiled(g, w, h, () => { for (let i = 0; i < 8; i++) blot(g, (i * 97) % w, (i * 61) % h, 20 + (i * 13) % 34, 'rgba(110,50,18,.45)'); });
+});
+const contMs = [lam(0x9a3424, ribTex), lam(0x2e5a7a, ribTex), lam(0x4e6a34, ribTex), lam(0xb07a22, ribTex)];
+function container(x, y, z, alongX, m) { if (alongX) addBox(x, y, z, 6, 2.6, 2.4, m, false, 2.6); else addBox(x, y, z, 2.4, 2.6, 6, m, false, 2.6); }
+const crate = (x, y, z, s = 1.3) => addBox(x, y, z, s, s, s, steelM, false, s);
+{
+  const H = 10;
+  // floors: the hall, the corridor and the side rooms (x ±30, z -30..16), and the start room (x ±8, z 16..30)
+  addBox(0, -1, -7, 61, 1, 46.5, tileM, false, 2.4);
+  addBox(0, -1, 23.1, 16.5, 1, 14.2, tileM, false, 2.4);
+  addBox(0, H, -7, 61, .4, 47, steelDarkM, false, 1.5);                        // the high roof
+  // outer walls
+  addBox(0, 0, -30.25, 61, H, .5, concreteM, false, 3);
+  for (const s of [-1, 1]) addBox(s * 30.25, 0, -9, .5, H, 42.5, concreteM, false, 3);
+  for (const s of [-1, 1]) {
+    addBox(s * 21.1, 0, 12.25, 18.4, H, .5, concreteM, false, 3);              // the side rooms' front walls
+    addBox(s * 21.1, 0, -8, 18.4, H, .5, concreteM, false, 3);                 // and their back walls, on the hall
+    // the corridor walls, each with a wide doorway into its room
+    addBox(s * 12, 0, -3.75, .5, H, 8.5, concreteM, false, 3);
+    addBox(s * 12, 0, 10.25, .5, H, 11.5, concreteM, false, 3);
+    addBox(s * 12, 4, 2.5, .5, H - 4, 4, concreteM, false, 3);
+    addBox(s * 21.1, 5, 2.1, 17.8, .3, 20, steelDarkM, false, 1.5);           // the side rooms' low ceilings
+    hazardStrip(s * 11.4, 2.5, 4, Math.PI / 2);
+  }
+  // the front wall: the start room's big opening in the middle
+  for (const s of [-1, 1]) addBox(s * 7.6, 0, 16, 9.2, H, .5, concreteM, false, 3);
+  addBox(0, 4.2, 16, 6, H - 4.2, .5, concreteM, false, 3);
+  hazardStrip(0, 15.5, 6);
+  // steel beams under the roof, and pipes along the walls
+  for (let x = -24; x <= 24; x += 8) { addBox(x, 9.5, -7, .14, .5, 46, steelM, true, 1); addBox(x, 9.45, -7, .4, .07, 46, steelM, true, 1); }
+  {
+    const cyl = (r, l) => new THREE.CylinderGeometry(r, r, l, 8);
+    for (const [y, r] of [[8.2, .14], [8.6, .09]]) {
+      addStatic(cyl(r, 60), pipeM, new V3(0, y, -29.8), new THREE.Euler(0, 0, Math.PI / 2));
+      for (const s of [-1, 1]) addStatic(cyl(r, 38), pipeM, new V3(s * 29.8, y, -11), new THREE.Euler(Math.PI / 2, 0, 0));
+    }
+    for (let t = -28; t <= 28; t += 4) addBox(t, 8.05, -29.95, .1, .7, .2, steelDarkM, true, 1);
+    for (const s of [-1, 1]) { addStatic(cyl(.11, 8.2), pipeM, new V3(s * 29.6, 4.1, -29.6)); addStatic(new THREE.TorusGeometry(.22, .03, 6, 14), mat(0xa01818), new V3(s * 29.4, 1.4, -29.6), new THREE.Euler(0, Math.PI / 2, 0)); }
+  }
+  // dark steel skirting
+  addBox(0, 0, -29.97, 60, .25, .06, steelDarkM, true, 1);
+  for (const s of [-1, 1]) { addBox(s * 29.97, 0, -19, .06, .25, 22, steelDarkM, true, 1); addBox(s * 11.72, 0, -3.75, .06, .25, 8.5, steelDarkM, true, 1); addBox(s * 11.72, 0, 10.25, .06, .25, 11.5, steelDarkM, true, 1); }
+
+  // ---- the main hall (z -30..-8)
+  // a catwalk along the back wall, with stairs up at the left end
+  addBox(0, 4.5, -28.5, 59.5, .25, 3, steelDarkM, false, 1);
+  addCollider(6.5, 4.75, -26.95, 46.5, 1, .08); addBox(6.5, 5.7, -26.95, 46.5, .07, .1, steelM, true, 1);
+  for (let x = -16.5; x <= 29.5; x += 2) addBox(x, 4.75, -26.95, .07, 1, .07, steelM, true, 1);
+  for (let x = -28; x <= 28; x += 4) addBox(x, 0, -27.2, .22, 4.5, .22, steelM, true, 1);
+  for (let i = 0; i < 10; i++) addBox(-16.5 - i - .5, 0, -25.9, 1, .45 * (i + 1), 1.6, steelM, false, 1);
+  hazardStrip(-16.5, -25.9, 1.6, Math.PI / 2);
+  // steel pillars with hazard-striped feet
+  for (const [x, z] of [[-8, -19], [8, -19], [-22, -16], [22, -16]]) { addBox(x, 0, z, .6, H, .6, steelM, false, 1); addBox(x, 0, z, .66, .9, .66, hazardM, true, 1); }
+  // containers: a stack on the right, singles on the left
+  container(18, 0, -21.5, true, contMs[0]); container(19.5, 2.6, -21.5, false, contMs[1]); container(24, 0, -12.5, false, contMs[2]);
+  container(-19, 0, -13, false, contMs[3]); container(-25, 0, -20, true, contMs[1]);
+  // crates
+  crate(-14, 0, -10.5); crate(-14, 1.3, -10.5); crate(-15.3, 0, -10.5); crate(-12.7, 0, -11.8, 1);
+  crate(14.5, 0, -19.6); crate(14.5, 1.3, -19.6); crate(15.8, 0, -19.6); crate(3, 0, -24, 1.1); crate(4.2, 0, -24.4, .9);
+  crate(-4, 0, -14, 1); crate(-5.2, 0, -14.4, 1.3); crate(-5.2, 1.3, -14.4, 1);
+  // a big steel platform in the middle to climb, and a hook hanging from a crane rail
+  addBox(0, 0, -19, 4, 2.2, 4, steelDarkM, false, 1.3); addBox(0, 2.2, -19, 4.2, .12, 4.2, hazardM, true, 1);
+  addBox(0, 9.2, -19, .3, .3, 22, steelM, true, 1);
+  addBox(0, 6.2, -17, .05, 3, .05, steelDarkM, true, 1);
+  addStatic(new THREE.TorusGeometry(.22, .06, 6, 12, Math.PI * 1.4), steelM, new V3(0, 6, -17), new THREE.Euler(0, 0, -.6));
+  // barrels
+  for (const [x, z, c] of [[27, -3 - 25, 0x7a2a1a], [28, -27, 0x2a4a6a], [-10, -28.5, 0x5a6a2a], [-9.2, -28.8, 0x7a2a1a], [10.5, -9.5, 0x2a4a6a]]) {
+    addStatic(new THREE.CylinderGeometry(.34, .34, 1, 12), lam(c, metalTex), new V3(x, .5, z)); addCollider(x, 0, z, .68, 1, .68);
+  }
+  // hanging lamps: two in the hall, one in the corridor
+  bigLamp(-12, 8.4, -19); bigLamp(12, 8.4, -17); bigLamp(0, 8.4, 4, 24, 2);
+
+  // ---- the corridor (x ±12, z -8..16): benches and a trail of blood
+  for (const [x, z] of [[-10.6, 8], [10.6, -3], [-10.6, -4]]) addBox(x, 0, z, .6, .45, 2.2, plankM, false, 1);
+
+  // ---- the SHOP (left room): warm walls, neon strips and pedestals (built with the shop code further down)
+  {
+    const shopWallM = lam(0x6a4a3a, concreteTex), neon = glowM(0xff3fa0), neon2 = glowM(0xffd23f);
+    addBox(-29.9, 0, 2.1, .12, 4.9, 19.5, shopWallM, true, 3); addBox(-21.1, 0, -7.66, 17.5, 4.9, .12, shopWallM, true, 3); addBox(-21.1, 0, 11.91, 17.5, 4.9, .12, shopWallM, true, 3);
+    addStatic(BOXG, neon, new V3(-21.1, 4.6, -7.58), null, new V3(17, .06, .04)); addStatic(BOXG, neon, new V3(-21.1, 4.6, 11.83), null, new V3(17, .06, .04));
+    addStatic(BOXG, neon2, new V3(-29.82, 4.6, 2.1), null, new V3(.04, .06, 19));
+    addBox(-27.4, 0, 2.5, 1.6, .5, 1.6, lam(0x2a2628), false, 1);                // the statue's plinth
+    const L = new THREE.PointLight(0xffd8b0, 1.9, 24, 1.1); L.position.set(-21, 4.3, 2.5); scene.add(L);
+    addStatic(BOXG, glowM(0xfff0d8), new V3(-21, 4.84, 2.5), null, new V3(3, .04, .5));
+  }
+  // ---- the PRACTICE room (right): monkes that stand still, the chainsaw and the heal pad
+  {
+    const padM = lam(0x3a4a5a, concreteTex);
+    addBox(29.9, 0, 2.1, .12, 2.2, 19.5, padM, true, 2); addBox(21.1, 0, -7.66, 17.5, 2.2, .12, padM, true, 2);
+    addBox(27.5, 0, 9.5, 2.4, .8, 1.6, plankM, false, 1); addBox(27.5, .8, 10.1, 2.4, .8, .6, plankM, false, 1);   // a bench to watch from
+    for (const [x, z] of [[19, 10.5], [20.3, 10.5], [19.6, 10.5]]) crate(x, 0, z, 1.1);
+    const L = new THREE.PointLight(0xd8f0ff, 1.8, 22, 1.2); L.position.set(21, 4.3, 2); scene.add(L);
+    addStatic(BOXG, glowM(0xe8fff4), new V3(21, 4.84, 2), null, new V3(3, .04, .4));
+    for (let i = 0; i < 7; i++) { _n.set(0, 1, 0); splat(new V3(R(17, 28), 0, R(-6, 8)), _n, R(.2, .5)); }
+  }
+
+  // ---- the START ROOM (x ±8, z 16..30): big windows on three sides
+  {
+    const glassM = new THREE.MeshLambertMaterial({ color: 0xa8c4d4, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide });
+    addBox(0, 5, 23.1, 16.5, .4, 14.5, steelDarkM, false, 1.5);
+    addBox(0, 0, 30.25, 17, .9, .5, concreteM, false, 3); addBox(0, 4.3, 30.25, 17, .7, .5, concreteM, false, 3);
+    addCollider(0, .9, 30.25, 17, 3.4, .5);
+    addStatic(new THREE.PlaneGeometry(16, 3.4), glassM, new V3(0, 2.6, 30.25));
+    for (let x = -6; x <= 6; x += 2) addBox(x, .9, 30.25, .12, 3.4, .16, steelDarkM, true, 1);
+    addBox(0, 2.55, 30.25, 16, .08, .14, steelDarkM, true, 1);
+    for (const s of [-1, 1]) {
+      addBox(s * 8.25, 0, 17, .5, 5, 2, concreteM, false, 3); addBox(s * 8.25, 0, 29.25, .5, 5, 2.5, concreteM, false, 3);
+      addBox(s * 8.25, 0, 23, .5, .9, 10, concreteM, false, 3); addBox(s * 8.25, 4.3, 23, .5, .7, 10, concreteM, false, 3);
+      addCollider(s * 8.25, .9, 23, .5, 3.4, 10);
+      addStatic(new THREE.PlaneGeometry(10, 3.4), glassM, new V3(s * 8.25, 2.6, 23), new THREE.Euler(0, Math.PI / 2, 0));
+      for (let z = 20; z <= 26; z += 2) addBox(s * 8.25, .9, z, .16, 3.4, .12, steelDarkM, true, 1);
+      addBox(s * 8.25, 2.55, 23, .14, .08, 10, steelDarkM, true, 1);
+      addBox(s * 7.6, 0, 29.25, .8, 2, .9, steelDarkM, false, 1);             // lockers in the corners
+    }
+    addBox(-3, 0, 28.7, 2.4, .45, .6, plankM, false, 1);                     // a bench under the window
+    fluoro(0, 4.72, 19.5); fluoro(0, 4.72, 26.5);
+    // the computer: a desk on the right with a big touch screen (the screen itself is made with the computer code)
+    addBox(7.25, 0, 22.6, .9, .62, 2.6, steelDarkM, false, 1);
+    addBox(7.55, .62, 22.6, .35, 1.25, 2.3, lam(0x24262a), false, 1);
+    addStatic(BOXG, glowM(0x2fd07a), new V3(7.34, .64, 22.6), null, new V3(.02, .03, 2.5));
+  }
+  // bloody handprints and stains around the facility
+  for (let i = 0; i < 14; i++) { const w = i % 3; const p = w === 0 ? new V3(R(-28, 28), R(.4, 2.6), -29.99) : w === 1 ? new V3(-11.74, R(.4, 2.6), R(5, 15)) : new V3(11.74, R(.4, 2.6), R(5, 15)); splat(p, w === 0 ? new V3(0, 0, 1) : w === 1 ? new V3(1, 0, 0) : new V3(-1, 0, 0), R(.08, .2)); }
+  for (let i = 0; i < 16; i++) { _n.set(0, 1, 0); splat(new V3(R(-26, 26), 0, R(-28, 14)), _n, R(.15, .45)); }
+}
+// ---- outside the windows: a fenced yard at night, dead trees, floodlights and hills
+{
+  const gravelTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#4a463c'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2500; i++) { const v = R(40, 120) | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 14},.5)`; g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 3)); }
+    tiled(g, w, h, () => { for (let i = 0; i < 6; i++) blot(g, (i * 97) % w, (i * 61) % h, 30 + (i * 13) % 40, 'rgba(30,34,20,.45)'); });
+  });
+  addStatic(new THREE.PlaneGeometry(100, 70), lam(0x8a8478, gravelTex), new V3(0, -.03, 38), new THREE.Euler(-Math.PI / 2, 0, 0), null, 4);
+  // a chain-link fence
+  const meshTex = canvasTex(128, 128, (g, w, h) => { g.strokeStyle = '#b8bcc0'; g.lineWidth = 3; for (let i = -w; i < w * 2; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } });
+  const fenceM = new THREE.MeshLambertMaterial({ map: meshTex, transparent: true, alphaTest: .4, side: THREE.DoubleSide });
+  const fence = (x, z, len, rotY) => { const g = new THREE.PlaneGeometry(len, 2.6), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / 1.2, uv.getY(i) * 2.2); addStatic(g, fenceM, new V3(x, 1.3, z), new THREE.Euler(0, rotY, 0)); };
+  fence(0, 48, 60, 0); for (const s of [-1, 1]) fence(s * 30, 30.25, 35.5, Math.PI / 2);
+  for (let x = -30; x <= 30; x += 3) addBox(x, 0, 48, .08, 2.8, .08, steelDarkM, true, 1);
+  for (const s of [-1, 1]) for (let z = 13; z <= 48; z += 3) addBox(s * 30, 0, z, .08, 2.8, .08, steelDarkM, true, 1);
+  // dead trees
+  for (const [x, z, h] of [[-14, 38, 6], [-22, 44, 7.5], [12, 41, 6.5], [21, 36, 5], [3, 45, 8], [-5, 53, 7], [26, 52, 7], [-27, 24, 5.5], [25, 22, 6]]) {
+    addStatic(new THREE.CylinderGeometry(.1, .24, h, 6), barkM, new V3(x, h / 2, z));
+    for (let i = 0; i < 4; i++) { const a = i * 1.7 + x, y = h * (.5 + i * .12), l = h * .35; addStatic(new THREE.CylinderGeometry(.03, .08, l, 5), barkM, new V3(x + Math.cos(a) * l * .35, y, z + Math.sin(a) * l * .35), new THREE.Euler(Math.sin(a) * .9, 0, -Math.cos(a) * .9)); }
+  }
+  // floodlights on poles (just glowing heads: real lights out here would cost too much)
+  for (const [x, z] of [[-16, 47], [16, 47], [-29, 28], [29, 28]]) {
+    addBox(x, 0, z, .14, 6, .14, steelDarkM, true, 1); addBox(x, 6, z, .7, .35, .3, steelDarkM, true, 1);
+    addStatic(BOXG, glowM(0xfff4d8), new V3(x, 6.05, z - Math.sign(z) * .16), null, new V3(.6, .22, .04));
+  }
+  // a rusty truck with no wheels, some barrels and a warning sign on the fence
+  addBox(-8, .3, 38, 2.2, 1.6, 5, lam(0x6a3a22, metalTex), true, 1.5); addBox(-8, 1.9, 39.2, 2.2, 1.2, 2.2, lam(0x6a3a22, metalTex), true, 1.5);
+  addStatic(BOXG, lam(0x1a2a30), new V3(-8, 2.5, 38.08), null, new V3(2, .7, .04));
+  for (const [x, z] of [[9, 35], [9.8, 35.6], [9.3, 36.4]]) addStatic(new THREE.CylinderGeometry(.34, .34, 1, 10), lam(0x7a2a1a, metalTex), new V3(x, .5, z));
+  // low hills far off, black against the fog
+  const hillM = lam(0x1a1c18, null, { flatShading: true });
+  for (const [x, z, s, h] of [[-40, 78, 26, 14], [-6, 84, 30, 18], [32, 76, 24, 12], [46, 62, 20, 10], [-46, 64, 22, 12]]) addStatic(new THREE.IcosahedronGeometry(1, 1), hillM, new V3(x, -2, z), null, new V3(s, h, s * .8));
+}
 
 // ---------- ARENA: a moonlit jungle at x = 100 ----------
 const AX = 100;
@@ -1492,38 +1647,6 @@ const MX = -100, PIT_SPAWN = new V3(MX, 0, 15), PIT_MON_SPAWN = new V3(MX, 0, -1
   const L = new THREE.PointLight(0xff3018, 1.7, 40, 1.2); L.position.set(MX, 7.5, 0); scene.add(L);
 }
 portal(MX, 19.5, 'LOBBY', '#ffb020');
-
-// ---------- THE PORTAL HALL: through the lobby's back doorway, a tall hall with the newer maps ----------
-const HALL_BACK = -25.25, HALL_PORTALS = [];
-{
-  const H = 7, zc = -16.25;
-  addBox(0, -1, -16.05, 22, 1, 18.1, tileM, false, 2.4);                       // floor, from the doorway to the back wall
-  addBox(0, H, zc, 23, .4, 18.5, steelDarkM, false, 1.5);                   // ceiling
-  for (const s of [-1, 1]) addBox(s * 11.25, 0, zc, .5, H, 18.5, concreteM, false, 3);
-  addBox(0, 0, HALL_BACK, 23, H, .5, concreteM, false, 3);
-  for (const s of [-1, 1]) addBox(s * 9.5, 0, -7.25, 4, H, .5, concreteM, false, 3); // the front wall, wider than the lobby
-  addBox(0, 5.4, -7.25, 15, H - 5.4, .5, concreteM, false, 3);              // above the lobby's ceiling
-  for (let x = -9; x <= 9; x += 4.5) { addBox(x, 6.64, zc, .1, .36, 18, steelM, true, 1); addBox(x, 6.6, zc, .34, .06, 18, steelM, true, 1); addBox(x, 6.94, zc, .34, .06, 18, steelM, true, 1); }
-  for (const x of [-6, 6]) for (const z of [-12, -19.5]) { addBox(x, 0, z, .6, H, .6, steelM, false, 1); addBox(x, 0, z, .66, .9, .66, hazardM, true, 1); }
-  addBox(0, 0, HALL_BACK + .28, 22, .22, .06, steelDarkM, true, 1);
-  for (const s of [-1, 1]) addBox(s * 10.97, 0, zc, .06, .22, 18, steelDarkM, true, 1);
-  // crates to climb, and a high steel shelf along the left wall
-  addBox(-9.6, 0, -21.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-9.6, 1.3, -21.4, 1.3, 1.3, 1.3, steelM, false, 1.3); addBox(-9.6, 0, -20.1, 1.3, 1.3, 1.3, steelM, false, 1.3);
-  addBox(-10.4, 3.4, -15, 1.4, .3, 8, steelDarkM, false, 1);
-  addBox(9.8, 0, -22.6, 1.2, .9, 1.2, steelM, false, 1.2);
-  addBox(3, 0, -14.5, 2.4, .45, .6, plankM, false, 1); addBox(-3, 0, -14.5, 2.4, .45, .6, plankM, false, 1);
-  hazardStrip(0, -7.7, 3.6);
-  fluoro(-4.5, 6.52, -11); fluoro(4.5, 6.52, -18.5);
-  for (const [x, label, color] of [[-7, 'BUTCHER', '#ff3a2a'], [0, 'HOSPITAL', '#5dffb0'], [7, 'SNOW', '#bfe6ff']]) {
-    HALL_PORTALS.push({ x, z: HALL_BACK + .3, nx: 0, nz: 1, label }); portal(x, HALL_BACK + .3, label, color, steelM, false); hazardStrip(x, HALL_BACK + 1, 3.2);
-  }
-  for (const [x, z, rot, label, color] of [[-7.5, -7.55, Math.PI, 'CARNIVAL', '#ff6a3a'], [7.5, -7.55, Math.PI, 'CITY', '#9a7aff'], [10.95, -15.5, -Math.PI / 2, 'DESERT', '#e8a050']]) {
-    HALL_PORTALS.push({ x, z, nx: Math.sin(rot), nz: Math.cos(rot), label }); portal(x, z, label, color, steelM, false, rot);
-    if (rot === Math.PI) hazardStrip(x, z - .7, 3.2); else hazardStrip(x - .7, z, 3.2, Math.PI / 2);
-  }
-  const L = new THREE.PointLight(0xffe0b0, 1.1, 14, 1.3); L.position.set(0, 3, HALL_BACK + 3); scene.add(L);
-  for (let i = 0; i < 6; i++) { _n.set(0, 1, 0); splat(new V3(R(-9, 9), 0, R(-23, -9)), _n, R(.15, .45)); }
-}
 
 // ---------- THE BUTCHER at x = 300: a meat plant, with monke carcasses on hooks ----------
 const BX = 300, BUTCHER_SPAWN = new V3(BX, 0, 9.5);
@@ -2393,9 +2516,9 @@ function zoneOf(x) {
   return k === 'caves' ? { x0: CX - 13, x1: CX + 13, z0: -12.5, z1: 12, k } : k === 'jungle' ? { x0: AX - 29, x1: AX + 29, z0: -29, z1: 29, k }
     : k === 'mall' ? { x0: MLX - 18.5, x1: MLX + 18.5, z0: -6.4, z1: 6.4, k } : k === 'butcher' ? { x0: BX - 13.5, x1: BX + 5.5, z0: -9.5, z1: 10.5, k }
     : k === 'hospital' ? { x0: HX - 17.3, x1: HX + 17.3, z0: -9.4, z1: 9.4, k } : k === 'snow' ? { x0: SX - 27, x1: SX + 27, z0: -27, z1: 24, k }
-    : k === 'carnival' ? { x0: CVX - 25, x1: CVX + 25, z0: -21, z1: 22, k } : k === 'city' ? { x0: CTX - 28, x1: CTX + 28, z0: -28, z1: 28, k } : k === 'desert' ? { x0: DSX - 26, x1: DSX + 26, z0: -26, z1: 24, k } : { x0: -6.3, x1: 6.3, z0: -6.3, z1: 6.3, k };
+    : k === 'carnival' ? { x0: CVX - 25, x1: CVX + 25, z0: -21, z1: 22, k } : k === 'city' ? { x0: CTX - 28, x1: CTX + 28, z0: -28, z1: 28, k } : k === 'desert' ? { x0: DSX - 26, x1: DSX + 26, z0: -26, z1: 24, k } : { x0: PRACTICE_ROOM.x0 + 1, x1: PRACTICE_ROOM.x1 - 1, z0: PRACTICE_ROOM.z0 + 1, z1: PRACTICE_ROOM.z1 - 1, k };
 }
-const DUMMY_SPOTS = [[3.5, -3.5], [5, -.5], [3.8, 2.5]];
+const DUMMY_SPOTS = [[22, -3.5], [24.5, .5], [22, 4.5]];
 for (const [x, z] of DUMMY_SPOTS) { const n = makeNPC(x, z, true); n.g.rotation.y = -Math.PI / 2 - .3; }
 function spawnArenaNPC() {
   let x, z, tries = 0;
@@ -2419,10 +2542,6 @@ for (const s of [-1, 1]) {
   const st = stump(.06, false); st.position.set(x, 1.55, z); st.rotation.x = Math.PI; scene.add(st);
   _n.set(0, 1, 0); splat(new V3(x, 0, z), _n, .35);
 }
-// bloody handprints in the lobby
-for (let i = 0; i < 10; i++) { const wall = i % 3; const p = wall === 0 ? new V3(R(-6, 6), R(.4, 2.6), -6.99) : wall === 1 ? new V3(-6.99, R(.4, 2.6), R(-6, 6)) : new V3(6.99, R(.4, 2.6), R(-6, 4)); splat(p, wall === 0 ? new V3(0, 0, 1) : wall === 1 ? new V3(1, 0, 0) : new V3(-1, 0, 0), R(.08, .2)); }
-for (let i = 0; i < 6; i++) { _n.set(0, 1, 0); splat(new V3(R(-6, 6), 0, R(-6, 6)), _n, R(.15, .4)); }
-
 // ---------- player ----------
 const PFURM = furLam(0x2c2a2e);
 const self = { head: true, deadT: 0, vel: new V3(), grounded: false, knock: new V3(), S: 1, monster: false };
@@ -2812,7 +2931,9 @@ const keys = {};
 addEventListener('keydown', e => {
   if (e.code === 'Escape' && !$('#netMenu').hidden) { closeNetMenu(); return; }
   if (e.code === 'Tab' && mode === 'desk') { e.preventDefault(); toggleNetMenu(); return; }
+  if (e.code === 'Escape' && !$('#mapMenu').hidden) { closeMapOverlay(); return; }
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.code === 'KeyL' && mode === 'desk' && $('#netMenu').hidden) { e.preventDefault(); toggleMapMenu(); return; }
   keys[e.code] = true;
   if (mode !== 'desk') return;
   if (e.code === 'KeyR') respawn();
@@ -2839,7 +2960,7 @@ function setDeskYaw(v) { yaw = v; pitch = 0; }
 canvas.addEventListener('click', () => { if (mode === 'desk' && document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { } } });
 document.addEventListener('pointerlockchange', () => { $('#tip').classList.toggle('hide', document.pointerLockElement === canvas); });
 addEventListener('mousemove', e => { if (mode === 'desk' && document.pointerLockElement === canvas) { yaw -= e.movementX * .0022; pitch = clamp(pitch - e.movementY * .0022, -1.45, 1.45); } });
-canvas.addEventListener('mousedown', e => { if (mode !== 'desk') return; initAudio(); if (e.button === 0) hands.right.grip = true; if (e.button === 2) hands.left.grip = true; });
+canvas.addEventListener('mousedown', e => { if (mode !== 'desk') return; initAudio(); if (e.button === 0 && document.pointerLockElement === canvas && deskPanelClick()) return; if (e.button === 0) hands.right.grip = true; if (e.button === 2) hands.left.grip = true; });
 addEventListener('mouseup', e => { if (e.button === 0) hands.right.grip = false; if (e.button === 2) hands.left.grip = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -3063,7 +3184,7 @@ function updateHands(dt) {
     }
     h.gripPrev = h.grip;
     if (h.intact) { updateHeld(h, dt); punch(h); }
-    if (vr && h.btn && !h.btnPrev) respawn();
+    if (vr && h.btn && !h.btnPrev) { if (h === hands.left) toggleMapMenu(); else respawn(); }   // Y: maps, B: heal and go back
     h.btnPrev = h.btn;
     if (vr && h.ax && !h.axPrev) voiceButton();
     h.axPrev = h.ax;
@@ -3403,29 +3524,11 @@ function updateEmitters(dt) {
 }
 function checkZones() {
   if (now < portalCd) return;
-  if (Math.abs(HEAD.x) < 1.2 && HEAD.z > 6.55 && HEAD.z < 8 && HEAD.y < 4) { teleport(ARENA_SPAWN, 0); showMsg('THE JUNGLE. Rip some monkes. The yellow portal behind you goes back.', 4); return; }
   if (Math.abs(HEAD.x - AX) < 1.2 && HEAD.z > 31.8 && HEAD.z < 34 && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
-  if (Math.abs(HEAD.x + 4.2) < 1.2 && HEAD.z > 6.3 && HEAD.y < 4) { teleport(CAVE_SPAWN, 0); showMsg('THE CAVES. Dark, tight, full of monkes. Climb the rocks to the high ledge.', 4.5); return; }
-  if (Math.abs(HEAD.x - 5.35) < 1.2 && HEAD.z < -6.3 && HEAD.z > -7.4 && HEAD.y < 4) { teleport(MALL_SPAWN, 0); showMsg('THE MALL. Closed for good. Take the escalators to the top floor.', 4.5); return; }
   if (Math.abs(HEAD.x - CX) < 1.2 && HEAD.z > 13.8 && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - MLX) < 1.2 && HEAD.z > 11.9 && HEAD.y < 3.4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
-  if (HEAD.z < -7.3 && HEAD.y < 4 && Math.abs(HEAD.x) < 12) for (const hp of HALL_PORTALS) {
-    const dx = HEAD.x - hp.x, dz = HEAD.z - hp.z, along = dx * hp.nx + dz * hp.nz, lat = Math.abs(dx * hp.nz - dz * hp.nx);
-    if (lat > 1.2 || along > .65 || along < -.6) continue;
-    if (hp.label === 'BUTCHER') { teleport(BUTCHER_SPAWN, 0); showMsg('THE BUTCHER. Meat on every hook. Climb the steps to the catwalk.', 4.5); }
-    else if (hp.label === 'HOSPITAL') { teleport(HOSPITAL_SPAWN, 0); showMsg('THE HOSPITAL. Nobody got better here. Whatever you see down the corridor, don\'t stare at it.', 5); }
-    else if (hp.label === 'SNOW') { teleport(SNOW_SPAWN, 0); showMsg('THE SNOW. Cold, dark pines. Blood shows up nicely out here.', 4.5); }
-    else if (hp.label === 'CARNIVAL') { teleport(CARNIVAL_SPAWN, 0); showMsg('THE CARNIVAL. The rides still turn. Nobody is running them.', 4.5); }
-    else if (hp.label === 'CITY') { teleport(CITY_SPAWN, Math.PI / 2); showMsg('THE CITY. Climb the fire escapes and cross the rooftops on the planks.', 4.5); }
-    else { teleport(DESERT_SPAWN, 0); showMsg('THE DESERT. Climb the boulders up the mesas. Mind the cacti.', 4.5); }
-    return;
-  }
   if ((Math.abs(HEAD.x - BX) < 1.2 && HEAD.z > 11.3 || Math.abs(HEAD.x - HX - 3) < 1.2 && HEAD.z > 9.3 || Math.abs(HEAD.x - SX) < 1.2 && HEAD.z > 28.9 || Math.abs(HEAD.x - CVX) < 1.2 && HEAD.z > 26.9 || Math.abs(HEAD.x - CTX) < 1.2 && HEAD.z > 28.9 || Math.abs(HEAD.x - DSX) < 1.2 && HEAD.z > 28.9) && HEAD.y < 4) { teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
   if (Math.abs(HEAD.x - MX) < 1.2 && HEAD.z > 18.8 && HEAD.y < 5) { setMonster(false, true); teleport(LOBBY_SPAWN, 0); showMsg('Lobby', 2); return; }
-  if (Math.abs(HEAD.x - 4.2) < 1.2 && HEAD.z > 6.3 && HEAD.y < 4) {
-    if (pitOpen()) { teleport(PIT_SPAWN, 0); showMsg('THE PIT. One of you becomes the giant MONSTER. The monster destroys. Everyone else survives.', 5); return; }
-    if (now > (self.lockMsgT || 0)) { self.lockMsgT = now + 4; showMsg('Be the Monster is multiplayer only. It opens when another player has this page open.', 3.5); }
-  }
   const missing = !hands.left.intact || !hands.right.intact;
   if (missing && Math.hypot(HEAD.x - HEAL_AT.x, HEAD.z - HEAL_AT.z) < .9 && HEAD.y < 2.3 * self.S) heal();
 }
@@ -3445,16 +3548,12 @@ let lightPool = null, zoneLightSrc = [];
 function updateZoneLights() {
   if (!lightPool) {
     scene.traverse(o => { if (o.isPointLight) zoneLightSrc.push(o); });
-    // the portal hall behind the lobby has its own set: its lights plus the two lobby lights by the doorway
-    for (const L of zoneLightSrc) {
-      const k = zoneKey(L.position.x), p = L.position; L.parent.remove(L);
-      L.userData.zones = k !== 'lobby' ? [k] : p.z < -7.25 ? (p.z > -12 ? ['hall', 'lobby'] : ['hall']) : (Math.abs(p.x) < 5 && p.z < 1 && p.y > 4 ? ['lobby', 'hall'] : ['lobby']);
-    }
+    for (const L of zoneLightSrc) { L.parent.remove(L); L.userData.zones = [zoneKey(L.position.x)]; }
     const per = {}; for (const L of zoneLightSrc) for (const k of L.userData.zones) per[k] = (per[k] || 0) + 1;
     lightPool = []; for (let i = 0; i < Math.max(1, ...Object.values(per)); i++) { const P = new THREE.PointLight(0, 0, 1); P.position.set(0, -500, 0); scene.add(P); lightPool.push(P); }
     lightPool.zone = null;
   }
-  const z = zoneKey(HEAD.x), lz = z === 'lobby' && HEAD.z < -7.5 ? 'hall' : z;
+  const z = zoneKey(HEAD.x), lz = z;
   if (lz !== lightPool.zone) { lightPool.zone = lz; for (const o of zoneOnly) o.visible = o.userData.zone === z;
     camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : z === 'snow' ? 52 : z === 'hospital' ? 38 : z === 'carnival' ? 55 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zones.includes(lz)); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
   for (const P of lightPool) { const L = P.userData.src; if (!L) continue; P.position.copy(L.position); P.color.copy(L.color); P.intensity = L.intensity; P.distance = L.distance; P.decay = L.decay; }
@@ -3465,7 +3564,7 @@ function loop() {
   updateZoneLights();
   if (mode === 'vr') { readVRInput(); vrLocomotion(dt); }
   else if (mode === 'desk') deskMove(dt);
-  else { menuYaw += dt * .08; rig.rotation.y = menuYaw; camera.rotation.set(-.05, 0, 0); camera.position.set(0, 1.4, 0); rig.position.set(0, 0, 1); rig.updateMatrixWorld(true); }
+  else { menuYaw += dt * .08; rig.rotation.y = menuYaw; camera.rotation.set(-.05, 0, 0); camera.position.set(0, 1.4, 0); rig.position.set(0, 0, 21); rig.updateMatrixWorld(true); }
   if (mode !== 'menu') {
     updateHands(dt);
     updateSelfDestruct(dt);
@@ -3473,7 +3572,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updatePanels(dt); updateMapMenu(); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt); else if (zoneKey(HEAD.x) === 'carnival') updateCarnival(dt);
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -3525,6 +3624,7 @@ function readPresence(rp, p) {
   const okHex = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
   const hat = typeof p.ht === 'string' && itemById(p.ht) && itemById(p.ht).kind === 'hat' ? p.ht : '';
   dressRemote(rp, hat, okHex(p.fc) ? p.fc : -1, okHex(p.gc) ? p.gc : 0x3b3330);
+  setTag(rp, typeof p.nm === 'string' ? cleanName(p.nm) : '');
   for (const [k, side] of [['l', 'left'], ['r', 'right']]) {
     const h = rp.hands[side], a = p[k];
     h.on = ok(a);
@@ -3543,7 +3643,7 @@ const FLIP = new THREE.Quaternion().setFromAxisAngle(YAX, Math.PI);
 function updateRemote(rp, k) {
   {
     const dt = 1 / 60;
-    rp.H.lerp(rp.tH, k); rp.Q.slerp(rp.tQ, k);
+    rp.H.lerp(rp.tH, k); rp.Q.slerp(rp.tQ, k); placeTag(rp);
     remoteHeadPos(rp, rp.headG.position);
     rp.headG.quaternion.copy(rp.Q).multiply(FLIP);
     rp.headG.visible = rp.hd;
@@ -3577,7 +3677,7 @@ function sendPresence(dt) {
   const hp = h => h.intact && (mode !== 'vr' || h.gripObj) ? [r3(h.pos.x), r3(h.pos.y), r3(h.pos.z), r3(h.quat.x), r3(h.quat.y), r3(h.quat.z), r3(h.quat.w), r3(h.curl), r3(h.gore)] : 0;
   net.room.presence({
     h: [r3(HEAD.x), r3(HEAD.y), r3(HEAD.z), r3(HEADQ.x), r3(HEADQ.y), r3(HEADQ.z), r3(HEADQ.w)],
-    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur ? furHex() : -1, gc: gloveHex(),
+    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName,
   }).catch(() => { });
 }
 function netEmit(topic, data) { if (net.room && net.room.connected()) net.room.emit(topic, data).catch(() => { }); }
@@ -3791,12 +3891,11 @@ const pit = { noMonT: 0, priority: 0, lastMon: null, waitT: 0 };
 const inPit = () => mode !== 'menu' && zoneKey(HEAD.x) === 'pit';
 const pitOpen = () => !!net.room && netCount() > 0;
 function updatePit(dt) {
-  monPortal.label = pitOpen() ? 'MONSTER' : 'LOCKED';
   if (!inPit()) { if (self.monster) setMonster(false, true); pit.lastMon = null; pit.waitT = 0; return; }
   const others = [...net.peers.values()].filter(rp => rp.alive && zoneKey(rp.H.x) === 'pit');
   if (!others.length) {
     if (self.monster && self.head) setMonster(false, true);
-    pit.waitT -= dt; if (pit.waitT <= 0) { pit.waitT = 7; showMsg('Waiting for another player to come through the MONSTER portal...', 3.5); }
+    pit.waitT -= dt; if (pit.waitT <= 0) { pit.waitT = 7; showMsg('Waiting for another player to pick MONSTER in the map menu...', 3.5); }
     pit.lastMon = null; pit.noMonT = 0; return;
   }
   pit.waitT = 0;
@@ -3844,7 +3943,7 @@ const ITEMS = [
 const itemById = id => ITEMS.find(i => i.id === id);
 // the first level of each quest also unlocks an item
 const QUEST_ITEM = { heads: 'tophat', limbs: 'fur_red', halves: 'chef', splats: 'glove_blood', spines: 'glove_bone', throwHits: 'cowboy', maps: 'bucket', washes: 'fur_blue', selfHead: 'halo', pvpHeads: 'viking', monsterKills: 'fur_gold' };
-let shop = { coins: 0, owned: [], hat: '', fur: '', glove: '', granted: [] };
+let shop = { coins: 0, owned: [], hat: '', fur: '', glove: '', granted: [], col: null };
 try { const s = JSON.parse(localStorage.getItem('ripmonke.shop') || 'null'); if (s && Array.isArray(s.owned)) shop = Object.assign(shop, s); } catch (e) { }
 const saveShop = () => { try { localStorage.setItem('ripmonke.shop', JSON.stringify(shop)); } catch (e) { } };
 let coinSign = null;
@@ -3862,11 +3961,11 @@ function questReward(k, lv) {
   let it = null;
   if (lv === 1 && QUEST_ITEM[k] && !shop.granted.includes(k)) { shop.granted.push(k); it = grantItem(QUEST_ITEM[k]); }
   saveShop(); coinSign && coinSign.redraw();
-  return `+${coins} coins` + (it ? ` and the ${it.name.toUpperCase()}! Wear it at the mall.` : '');
+  return `+${coins} coins` + (it ? ` and the ${it.name.toUpperCase()}! Wear it at the SHOP in the lobby.` : '');
 }
 
 const DEFAULT_FUR = 0x2c2a2e, DEFAULT_HAND = 0x3b3330;
-const furHex = () => (itemById(shop.fur) || {}).c ?? DEFAULT_FUR;
+const furHex = () => (itemById(shop.fur) || {}).c ?? shop.col ?? DEFAULT_FUR;
 const gloveHex = () => (itemById(shop.glove) || {}).c ?? DEFAULT_HAND;
 function applySelfLook() { PFURM.color.setHex(furHex()); HANDC.setHex(gloveHex()); preview && dressRemote(preview, shop.hat, furHex(), gloveHex()); }
 
@@ -3904,8 +4003,10 @@ function dressRemote(rp, hat, fur, glove) {
 const shopSlots = [];
 const shopTags = [];
 function buildShopPedestals() {
-  const xs = []; for (let k = 0; k < 5; k++) for (const d of [-1.8, 1.8]) xs.push([MLX - 16 + k * 8 + d, k]);
-  const slots = [...xs.map(([x]) => ({ x, z: -7.9 })), ...xs.filter(([, k]) => k !== 2).map(([x]) => ({ x, z: 7.9 }))];
+  // in the lobby's SHOP room: a row along each long wall, and two short rows either side of the way in to the statue
+  const slots = [];
+  for (const x of [-27, -25, -23, -21, -19, -17]) slots.push({ x, z: -6.6, rot: 0 }, { x, z: 10.8, rot: Math.PI });
+  for (const x of [-23.5, -20.5, -17.5]) slots.push({ x, z: .4, rot: 0 }, { x, z: 4.6, rot: Math.PI });
   const pedM = lam(0x2a2628), topM = new THREE.MeshPhongMaterial({ color: 0x8a1c24, shininess: 40 });
   ITEMS.forEach((it, i) => {
     const sl = slots[i]; if (!sl) return;
@@ -3916,7 +4017,7 @@ function buildShopPedestals() {
     else if (it.kind === 'fur') { show = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), furLam(it.c)); }
     else { const h = mkHand('right'); scene.remove(h.arm); scene.remove(h.vis); h.m.color.setHex(it.c); poseHand(h, .15); show = h.vis; show.scale.setScalar(2.2); show.rotation.x = -1.2; const w = new THREE.Group(); w.add(show); show = w; }
     show.position.set(sl.x, 1.45, sl.z); scene.add(show);
-    shopSlots.push({ it, obj: show, pos: new V3(sl.x, 1.45, sl.z), z: sl.z });
+    shopSlots.push({ it, obj: show, pos: new V3(sl.x, 1.45, sl.z), z: sl.z, rot: sl.rot });
   });
 }
 buildShopPedestals(); flushStatics();
@@ -3932,17 +4033,17 @@ function drawShopTag(sl) {
   };
 }
 function buildShopTags() {
-  for (const sl of shopSlots) shopTags.push(sign(512, 180, .95, new V3(sl.x, 2.05, sl.z), sl.z > 0 ? Math.PI : 0, drawShopTag(sl)));
-  coinSign = sign(1024, 300, 3, new V3(MLX, 2.25, 7.0), 0, (g, w, h) => {
+  for (const sl of shopSlots) shopTags.push(sign(512, 180, .95, new V3(sl.x, 2.05, sl.z), sl.rot, drawShopTag(sl)));
+  coinSign = sign(1024, 300, 3, new V3(-29.8, 3.35, 2.5), Math.PI / 2, (g, w, h) => {
     g.fillStyle = '#100e12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23f'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
     g.fillStyle = '#ffd23f'; g.font = '800 104px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText(`${shop.coins} COINS`, w / 2, 130);
-    g.fillStyle = '#efe6d2'; g.font = '600 34px Rubik, sans-serif'; g.fillText('Every shop here sells something. Grab an item to buy it.', w / 2, 200);
+    g.fillStyle = '#efe6d2'; g.font = '600 34px Rubik, sans-serif'; g.fillText('Grab an item to buy it. Grab it again to wear it.', w / 2, 200);
     g.fillText('Finish quests and rip monkes to earn coins.', w / 2, 255);
   });
 }
 function redrawShopTags() { shopTags.forEach(t => t.redraw()); coinSign && coinSign.redraw(); }
 function shopGrabCandidates(score, take) {
-  if (zoneKey(HEAD.x) !== 'mall') return;
+  if (!inRoom(SHOP_ROOM, HEAD)) return;
   for (const sl of shopSlots) take(score(sl.pos, .22), { shop: sl, c: sl.pos.clone() });
 }
 function useShopItem(sl, h) {
@@ -3956,19 +4057,19 @@ function useShopItem(sl, h) {
   else { shop[it.kind] = ''; showMsg(`Took off the ${it.name}.`, 2); }
   buzz(h, .7, 80); saveShop(); redrawShopTags(); applySelfLook();
 }
-// a statue of you on top of the fountain, wearing what you have on
+// a statue of you at the back of the shop, wearing what you have on
 let preview = null;
 function buildPreview() {
   preview = mkRemote('preview'); preview.alive = true; preview.first = false;
-  preview.H.set(MLX, 3.35, 0); preview.tH.copy(preview.H);
+  preview.H.set(-27.4, 1.7, 2.5); preview.tH.copy(preview.H);
   for (const side of ['left', 'right']) { const h = preview.hands[side]; h.on = true; h.tC = .3; }
   applySelfLook();
 }
-function spinShop(dt) { if (zoneKey(HEAD.x) !== 'mall') return; for (const sl of shopSlots) { sl.obj.rotation.y += dt * .8; sl.obj.position.y = 1.45 + Math.sin(now * 2 + sl.pos.x) * .04; } }
+function spinShop(dt) { if (zoneKey(HEAD.x) !== 'lobby' || HEAD.x > 0) return; for (const sl of shopSlots) { sl.obj.rotation.y += dt * .8; sl.obj.position.y = 1.45 + Math.sin(now * 2 + sl.pos.x) * .04; } }
 function updatePreview(dt) {
   spinShop(dt);
   if (!preview) return;
-  const show = zoneKey(HEAD.x) === 'mall';
+  const show = zoneKey(HEAD.x) === 'lobby' && HEAD.x < 0;
   preview.root.visible = show; if (!show) return;
   const yaw = now * .5;
   preview.tQ.setFromEuler(new THREE.Euler(0, yaw, 0, 'YXZ')); preview.Q.copy(preview.tQ);
@@ -4457,26 +4558,47 @@ redrawMine();
 
 // ---------- lobby signs ----------
 function buildSigns() {
-  sign(512, 128, 2.6, new V3(0, 3.55, -6.98), 0, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#e3b91f'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('PORTAL HALL', w / 2, 86); });
-  sign(1024, 400, 6, new V3(0, 5.3, HALL_BACK + .27), 0, (g, w, h) => {
+  const title = (g, w, t, y, size = 60, col = '#e3b91f') => { g.fillStyle = col; g.font = `800 ${size}px Rubik, sans-serif`; g.textAlign = 'center'; g.fillText(t, w / 2, y); };
+  // the start room: a welcome board beside the opening (the quest board is on the other side)
+  sign(1024, 900, 3.4, new V3(5.6, 2.5, 16.28), 0, (g, w, h) => {
     metalBoard(g, w, h);
-    g.fillStyle = '#e3b91f'; g.font = '190px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText('ROT', w / 2, 225);
-    g.fillStyle = '#e8dcc0'; g.font = '600 40px Rubik, sans-serif'; g.fillText('push the floor to move · grab and pull to rip', w / 2, 330);
+    g.fillStyle = '#e3b91f'; g.font = '170px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText('ROT', w / 2, 200);
+    g.textAlign = 'left';
+    const rows = [['MAPS', 'Press Y on the left controller, or L on a keyboard, to open the map menu.'], ['COMPUTER', 'On your right: change your colour, your name and your room.'], ['SHOP', 'Down the corridor, on the left. Spend your coins on hats, fur and hands.'], ['PRACTICE', 'Down the corridor, on the right: monkes that stand still, the chainsaw and the heal pad.']];
+    let y = 300;
+    for (const [k, t] of rows) { g.fillStyle = '#ffd84a'; g.font = '800 44px Rubik, sans-serif'; g.fillText(k, 56, y); g.fillStyle = '#efe6d2'; g.font = '34px Rubik, sans-serif'; y = wrapText(g, t, 56, y + 46, w - 112, 42) + 22; }
   });
-  sign(1024, 640, 5, new V3(-6.98, 2.3, 1.5), Math.PI / 2, (g, w, h) => {
+  sign(512, 110, 2.2, new V3(7.97, 4.64, 22.6), -Math.PI / 2, (g, w, h) => { metalBoard(g, w, h); title(g, w, 'COMPUTER', 76, 58, '#5dff9a'); });
+  // the corridor
+  sign(1024, 640, 5, new V3(-11.73, 2.3, 9.5), Math.PI / 2, (g, w, h) => {
     metalBoard(g, w, h);
-    g.fillStyle = '#ffb347'; g.font = '800 54px Rubik, sans-serif'; g.fillText('HOW TO RIP', 48, 90);
+    g.fillStyle = '#ffb347'; g.font = '800 54px Rubik, sans-serif'; g.textAlign = 'left'; g.fillText('HOW TO RIP', 48, 90);
     g.fillStyle = '#efe6d2'; g.font = '31px Rubik, sans-serif';
-    wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull: up/down tears it at the waist, sideways splits it down the middle.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Other players are monkes too. With 2+ players, the purple portal opens: Be the Monster.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• B / Y heals you and brings you back here.\n• More maps through the back door: the PORTAL HALL.', 48, 148, w - 96, 49);
+    wrapText(g, '• Push the floor and walls with your hands. Fling to jump.\n• Grip an arm or head and PULL to rip it off.\n• Grab a body with BOTH hands and pull: up/down tears it at the waist, sideways splits it down the middle.\n• Throw bodies, limbs, heads and organs at monkes.\n• Trigger makes a fist. Punch fast to knock limbs off and pop heads.\n• Punch a belly, then grab the guts and pull.\n• Grab your own arm or head and pull...\n• Y (L on a keyboard): the map menu. B (R): heal and come back here.', 48, 148, w - 96, 49);
   });
-  statSign = sign(1024, 560, 3.6, new V3(6.98, 2.4, 1.2), -Math.PI / 2, (g, w, h) => {
+  statSign = sign(1024, 560, 3.6, new V3(11.73, 2.4, 9.5), -Math.PI / 2, (g, w, h) => {
     metalBoard(g, w, h);
-    g.fillStyle = '#c3141f'; g.font = '84px "Rubik Wet Paint", sans-serif'; g.fillText('BODY COUNT', 48, 120);
+    g.fillStyle = '#c3141f'; g.font = '84px "Rubik Wet Paint", sans-serif'; g.textAlign = 'left'; g.fillText('BODY COUNT', 48, 120);
     [['Arms ripped', stats.limbs], ['Heads ripped', stats.heads], ['Monkes splatted', stats.splats], ['Times you ripped yourself', stats.self]]
       .forEach(([k, v], i) => { g.fillStyle = '#efe6d2'; g.font = '800 54px Rubik, sans-serif'; g.fillText(String(v), 48, 218 + i * 90); g.font = '40px Rubik, sans-serif'; g.fillText(k, 220, 218 + i * 90); });
   });
-  sign(512, 160, 1.5, new V3(-4.2, 4.3, 6.95), Math.PI, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#5dff9a'; g.font = '800 60px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('HEAL PAD ↓', w / 2, 102); });
-  sign(512, 160, 1.5, new V3(5.35, 4.3, -6.98), 0, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#ffb347'; g.font = '800 50px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('PRACTICE MONKES', w / 2, 98); });
+  sign(512, 140, 3.4, new V3(-11.73, 4.95, 2.5), Math.PI / 2, (g, w, h) => { g.fillStyle = '#140a10'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ff3fa0'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); title(g, w, 'SHOP', 98, 84, '#ff7ac0'); });
+  sign(512, 140, 3.4, new V3(11.73, 4.95, 2.5), -Math.PI / 2, (g, w, h) => { metalBoard(g, w, h); title(g, w, 'PRACTICE', 96, 70, '#ffb347'); });
+  // the main hall
+  sign(1024, 330, 9, new V3(0, 7.5, -29.97), 0, (g, w, h) => {
+    metalBoard(g, w, h);
+    g.fillStyle = '#e3b91f'; g.font = '190px "Rubik Wet Paint", sans-serif'; g.textAlign = 'center'; g.fillText('ROT', w / 2, 210);
+    g.fillStyle = '#e8dcc0'; g.font = '600 38px Rubik, sans-serif'; g.fillText('push the floor to move · grab and pull to rip', w / 2, 290);
+  });
+  sign(1024, 560, 5, new V3(0, 2.2, -29.97), 0, (g, w, h) => {
+    metalBoard(g, w, h);
+    title(g, w, 'MAPS', 100, 76);
+    g.fillStyle = '#efe6d2'; g.font = '600 38px Rubik, sans-serif'; g.textAlign = 'center';
+    g.fillText('VR: press Y on the left controller', w / 2, 170); g.fillText('Keyboard: press L', w / 2, 220);
+    MAPS.forEach((m, i) => { g.save(); g.translate(96 + (i % 6) * 166, 330 + Math.floor(i / 6) * 150); g.scale(.5, .5); drawPortalIcon(g, m.label, 0); g.restore(); });
+  });
+  sign(512, 160, 1.6, new V3(15.5, 2.6, -7.55), 0, (g, w, h) => { metalBoard(g, w, h); title(g, w, 'HEAL PAD ↓', 102, 60, '#5dff9a'); });
+  sign(512, 160, 2.2, new V3(22.6, 3.1, -7.55), 0, (g, w, h) => { metalBoard(g, w, h); title(g, w, 'PRACTICE MONKES', 98, 50, '#ffb347'); });
 }
 function buildMallSigns() {
   const cols = ['#ff4f6a', '#ffd23f', '#4fe0ff', '#9cff5a', '#ff8a2a', '#d08aff'];
@@ -4487,7 +4609,7 @@ function buildMallSigns() {
   }));
 }
 let built = false;
-function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(6.98, 2.45, -4.25), -Math.PI / 2, drawQuestBoard); }
+function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(-5.6, 2.45, 16.28), 0, drawQuestBoard); }
 const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); sign(512, 96, 5, carnival.archAt, Math.PI, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd27a'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('★ FUN FAIR ★', w / 2, 68); }); for (const p of portals) drawPortal(p, 0); };
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('80px "Rubik Wet Paint"'), document.fonts.load('600 40px Rubik'), document.fonts.load('800 40px Rubik')]).then(build, build);
 setTimeout(build, 2500);
@@ -4498,7 +4620,7 @@ function startDesk() {
   yaw = 0; pitch = 0; rig.rotation.set(0, 0, 0); camera.position.set(0, 1.15, 0); rig.position.copy(LOBBY_SPAWN); rig.updateMatrixWorld(true);
   heal(true); teleport(LOBBY_SPAWN, 0);
   try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
-  showMsg('Welcome to the lobby. The yellow portal behind you leads to the jungle.', 4);
+  showMsg('Welcome to the facility. Press L for the map menu. The computer on your right changes your colour, name and room.', 5);
 }
 $('#deskBtn').addEventListener('click', startDesk);
 $('#deskBtn').addEventListener('click', () => { if (voicePref()) voiceStart(); });
@@ -4627,14 +4749,6 @@ function bloodWriting(text, w, pos, rotY, size = 80) {
   m.position.copy(pos); m.rotation.y = rotY; scene.add(m);
 }
 function buildHaunt() {
-  sign(640, 400, 3.1, new V3(3.5, 1.95, HALL_BACK + .27), 0, (g, w, h) => {
-    metalBoard(g, w, h);
-    g.fillStyle = '#ff3a2a'; g.font = '800 64px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('⚠ WARNING ⚠', w / 2, 92);
-    g.fillStyle = '#efe6d2'; g.font = '600 40px Rubik, sans-serif'; g.textAlign = 'left';
-    wrapText(g, "This one's a little more scary than the others, beware!", 48, 160, w - 96, 50);
-    g.fillStyle = '#5dffb0'; g.font = '800 46px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('← HOSPITAL', w / 2, 340);
-    for (let k = 0; k < 3; k++) blot(g, R(0, w), R(60, h - 40), R(10, 26), 'rgba(110,0,10,.6)');
-  });
   bloodWriting("IT'S BEHIND YOU", 4.2, new V3(HX - 17.97, 2, 0), Math.PI / 2);
   bloodWriting('GET OUT', 3.4, new V3(HX + 17.97, 2.1, 0), -Math.PI / 2, 110);
   bloodWriting("DON'T LOOK AT IT", 3.2, new V3(HX + 12.14, 2.2, -6), Math.PI / 2);
@@ -4645,11 +4759,11 @@ function buildHaunt() {
 // Lives on a stand in the lobby. Hold the trigger (or, on desktop, the other mouse button) to rev it.
 // A revving blade grinds through whatever it touches, then cuts it off: arms, heads, or a whole monke in half.
 // The blade's angle picks the cut: blade upright splits them down the middle, blade flat cuts at the waist.
-const SAW_STAND = new V3(-5.75, 0, 1.6), SAW_TOP = .95;
+const SAW_STAND = new V3(13.6, 0, 8.2), SAW_TOP = .95;
 addBox(SAW_STAND.x, 0, SAW_STAND.z, .7, SAW_TOP, 1.1, steelDarkM, false, 1);
 addBox(SAW_STAND.x, SAW_TOP - .06, SAW_STAND.z, .74, .06, 1.14, hazardM, false, 1);
 flushStatics();
-sign(512, 150, 1.3, new V3(-6.24, 2.05, SAW_STAND.z), Math.PI / 2, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#e3b91f'; g.font = '800 70px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('CHAINSAW', w / 2, 100); });
+sign(512, 150, 1.3, new V3(12.29, 2.05, SAW_STAND.z), Math.PI / 2, (g, w, h) => { metalBoard(g, w, h); g.fillStyle = '#e3b91f'; g.font = '800 70px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('CHAINSAW', w / 2, 100); });
 const chainTex = canvasTex(64, 256, (g, w, h) => {
   g.fillStyle = '#26272b'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 16) { g.fillStyle = '#8a8e96'; g.fillRect(4, y, w - 8, 9); g.fillStyle = '#3a3c42'; g.fillRect(4, y + 9, w - 8, 3); g.fillStyle = '#c4c8d0'; g.fillRect(w - 18, y + 1, 14, 5); }
@@ -5027,6 +5141,248 @@ function updateWristMenu(dt) {
   if (hl !== wm.hover || wm.drawT <= 0) { wm.hover = hl; drawWM(); wm.drawT = 1; }
 }
 
+// ---------- touch screens: poke the buttons with a fingertip in VR, or look at one and left click on desktop ----------
+const panels = [];
+const _ptp = new V3(), _pray = new THREE.Raycaster(), _pc0 = new THREE.Vector2();
+function makePanel(W, H, worldW, draw) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = MAXANI;
+  const worldH = worldW * H / W;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false }));
+  scene.add(mesh);
+  const P = { W, H, w: worldW, h: worldH, c, tex, mesh, btns: [], hover: null, armed: {}, dirty: true, redrawT: 0, live: false, near: 4 };
+  P.redraw = () => {
+    const g = c.getContext('2d'); g.clearRect(0, 0, W, H); P.btns = [];
+    const btn = (x, y, w, h, label, act, o = {}) => {
+      const b = { x, y, w, h, label, act, off: !!o.off, id: label + '@' + x + ',' + y }; P.btns.push(b);
+      const hov = P.hover === b.id && !b.off;
+      g.fillStyle = o.color || (b.off ? 'rgba(239,230,210,.22)' : hov ? '#ffd84a' : o.hot ? '#5dff9a' : '#efe6d2');
+      g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, Math.min(14, h / 4)) : g.rect(x, y, w, h); g.fill();
+      if (o.color && (hov || o.sel)) { g.strokeStyle = hov ? '#ffd84a' : '#ffffff'; g.lineWidth = 6; g.stroke(); }
+      if (label) { g.fillStyle = o.ink || '#0c0b06'; g.font = `800 ${o.font || Math.round(Math.min(34, h * .42))}px Rubik, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, x + w / 2, y + h / 2 + 1); }
+      return b;
+    };
+    draw(g, W, H, btn, P); tex.needsUpdate = true;
+  };
+  panels.push(P); return P;
+}
+function panelHit(P, px, py) { for (const b of P.btns) if (!b.off && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b; return null; }
+function pressPanel(P, b, h) { beep(1300, .04, .06); if (h) buzz(h, .7, 30); b.act(); P.dirty = true; for (const Q of panels) Q.dirty = true; }
+function deskPanelAim(P) {
+  _pray.setFromCamera(_pc0, camera); _pray.far = 3.2;
+  const hit = _pray.intersectObject(P.mesh, false)[0]; if (!hit || !hit.uv) return null;
+  return panelHit(P, hit.uv.x * P.W, (1 - hit.uv.y) * P.H);
+}
+function deskPanelClick() {
+  for (const P of panels) { if (!P.mesh.visible) continue; const b = deskPanelAim(P); if (b) { pressPanel(P, b, null); return true; } }
+  return false;
+}
+function updatePanels(dt) {
+  for (const P of panels) {
+    if (!P.mesh.visible || P.mesh.position.distanceTo(HEAD) > P.near) { P.armed = {}; continue; }
+    P.mesh.updateMatrixWorld();
+    let hov = null;
+    if (mode === 'vr') {
+      for (const h of HL) {
+        if (!h.intact || !h.gripObj) continue;
+        // the poking point: a little in front of the palm, where the fingertips are
+        _ptp.set(0, 0, -.1).applyQuaternion(h.quat).add(h.pos); P.mesh.worldToLocal(_ptp);
+        const px = (_ptp.x / P.w + .5) * P.W, py = (.5 - _ptp.y / P.h) * P.H;
+        if (px < -20 || px > P.W + 20 || py < -20 || py > P.H + 20 || _ptp.z > .03) { P.armed[h.s] = true; continue; }
+        const b = _ptp.z > -.07 ? panelHit(P, px, py) : null;
+        if (b) hov = b;
+        if (b && P.armed[h.s] && _ptp.z < .01) { P.armed[h.s] = false; pressPanel(P, b, h); }
+      }
+    } else if (mode === 'desk') hov = deskPanelAim(P);
+    const id = hov ? hov.id : null;
+    if (id !== P.hover) { P.hover = id; P.dirty = true; }
+    if (P.live) { P.redrawT -= dt; if (P.redrawT <= 0) { P.redrawT = 1; P.dirty = true; } }
+    if (P.dirty) { P.dirty = false; P.redraw(); }
+  }
+}
+
+// ---------- names: yours shows over your head for other players ----------
+const cleanName = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+let myName = ''; try { myName = cleanName(localStorage.getItem('ripmonke.name')); } catch (e) { }
+if (!myName) { myName = 'MONKE' + Math.floor(R(100, 1000)); try { localStorage.setItem('ripmonke.name', myName); } catch (e) { } }
+function setMyName(n) { n = cleanName(n); if (!n) return false; myName = n; try { localStorage.setItem('ripmonke.name', n); } catch (e) { } preview && setTag(preview, n); return true; }
+function setTag(rp, name) {
+  if (rp.tagName === name) return; rp.tagName = name;
+  if (!rp.tag) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 112;
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    rp.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, toneMapped: false, fog: false, transparent: true, depthWrite: false }));
+    rp.tag.scale.set(.62, .136, 1); rp.tag.renderOrder = 5; rp.root.add(rp.tag);
+  }
+  const c = rp.tag.material.map.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height); rp.tag.visible = !!name; if (!name) return;
+  g.font = '800 64px Rubik, sans-serif'; const w = Math.min(500, g.measureText(name).width + 48);
+  g.fillStyle = 'rgba(10,9,6,.62)'; g.beginPath(); g.roundRect ? g.roundRect((512 - w) / 2, 8, w, 96, 30) : g.rect((512 - w) / 2, 8, w, 96); g.fill();
+  g.fillStyle = '#efe6d2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 256, 58, 480);
+  rp.tag.material.map.needsUpdate = true;
+}
+function placeTag(rp) { if (rp.tag) rp.tag.position.copy(rp.H).add(new V3(0, .42 * rp.S, 0)); }
+
+// ---------- the computer in the start room: your colour, your name and your room ----------
+const term = { tab: 'color', typed: '', msg: '' };
+const rgb9 = () => { const c = furHex(); return [(c >> 16) & 255, (c >> 8) & 255, c & 255].map(v => Math.round(v / 255 * 9)); };
+function setColor9(r, g, b) {
+  const v = x => Math.round(clamp(x, 0, 9) / 9 * 255);
+  const had = shop.fur && itemById(shop.fur);
+  shop.col = v(r) << 16 | v(g) << 8 | v(b); shop.fur = '';
+  saveShop(); applySelfLook(); redrawShopTags();
+  term.msg = had ? `Took off the ${had.name}: your own colour is on now.` : '';
+}
+const SWATCHES = [0x2c2a2e, 0x5e3c26, 0x8a6a48, 0xe8e0d0, 0x8a1a16, 0xd05a1a, 0xe0c020, 0x3a8a2a, 0x2a8a8a, 0x2a4ab0, 0x7a3ab0, 0xd060a0];
+const TERM_KEYS = ['ABCDEFGHIJKL', 'MNOPQRSTUVWX', 'YZ0123456789'];
+function termKeyboard(btn, y0, max) {
+  TERM_KEYS.forEach((row, r) => [...row].forEach((ch, i) => btn(24 + i * 82, y0 + r * 74, 76, 66, ch, () => { if (term.typed.length < max) term.typed += ch; })));
+}
+function drawTerm(g, W, H, btn) {
+  g.fillStyle = '#06100b'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(80,255,160,.04)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 2);
+  g.strokeStyle = '#2fd07a'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = '#5dff9a'; g.font = '800 40px Rubik, sans-serif'; g.fillText('COMPUTER', 26, 48);
+  [['color', 'COLOR'], ['name', 'NAME'], ['room', 'ROOM']].forEach(([k, l], i) => btn(394 + i * 208, 16, 196, 64, l, () => { term.tab = k; term.typed = ''; term.msg = ''; }, { hot: term.tab === k }));
+  const text = (s, x, y, size = 28, col = '#efe6d2', weight = 600) => { g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = col; g.font = `${weight} ${size}px Rubik, sans-serif`; g.fillText(s, x, y); };
+  if (term.tab === 'color') {
+    const c = rgb9();
+    [['RED', '#ff5a4a'], ['GREEN', '#5dff7a'], ['BLUE', '#5a9aff']].forEach(([l, col], k) => {
+      const y = 112 + k * 92;
+      text(l, 26, y + 34, 30, col, 800);
+      btn(150, y, 72, 68, '−', () => { c[k] = Math.max(0, c[k] - 1); setColor9(...c); }, { font: 44 });
+      for (let i = 0; i < 10; i++) btn(236 + i * 58, y + 4, 52, 60, '', () => { c[k] = i; setColor9(...c); }, { color: i <= c[k] ? col : 'rgba(239,230,210,.14)', sel: i === c[k] });
+      btn(822, y, 72, 68, '+', () => { c[k] = Math.min(9, c[k] + 1); setColor9(...c); }, { font: 44 });
+      text(String(c[k]), 918, y + 34, 40, '#efe6d2', 800);
+    });
+    // a preview of your colour, and some quick picks
+    const hex = furHex();
+    g.fillStyle = '#' + hex.toString(16).padStart(6, '0'); g.beginPath(); g.roundRect ? g.roundRect(26, 398, 150, 150, 20) : g.rect(26, 398, 150, 150); g.fill();
+    g.strokeStyle = '#efe6d2'; g.lineWidth = 4; g.stroke();
+    text('Quick picks', 200, 410, 24, 'rgba(239,230,210,.75)');
+    SWATCHES.forEach((s, i) => btn(200 + (i % 6) * 80, 432 + Math.floor(i / 6) * 64, 70, 56, '', () => { setColor9(...[(s >> 16) & 255, (s >> 8) & 255, s & 255].map(v => Math.round(v / 255 * 9))); }, { color: '#' + s.toString(16).padStart(6, '0'), sel: s === hex }));
+    btn(700, 432, 296, 56, 'RESET', () => { shop.col = null; saveShop(); applySelfLook(); term.msg = ''; });
+    btn(700, 496, 296, 56, 'RANDOM', () => setColor9(R(0, 9.99) | 0, R(0, 9.99) | 0, R(0, 9.99) | 0));
+    text(term.msg || 'Want a hat or gold fur? The SHOP is down the corridor, on the left.', 26, 600, 24, term.msg ? '#ffd84a' : 'rgba(239,230,210,.75)');
+  } else if (term.tab === 'name') {
+    text('YOUR NAME', 26, 120, 26, 'rgba(239,230,210,.75)');
+    text(myName, 26, 166, 54, '#ffd84a', 800);
+    g.fillStyle = 'rgba(239,230,210,.12)'; g.fillRect(500, 112, 500, 76);
+    text(term.typed ? term.typed + '_' : 'Type a new name', 520, 150, 36, term.typed ? '#efe6d2' : 'rgba(239,230,210,.5)', 700);
+    termKeyboard(btn, 214, 12);
+    btn(24, 444, 316, 66, 'DELETE', () => { term.typed = term.typed.slice(0, -1); });
+    btn(352, 444, 316, 66, 'CLEAR', () => { term.typed = ''; });
+    btn(680, 444, 320, 66, 'SET NAME', () => { if (setMyName(term.typed)) { term.msg = 'Your name is now ' + myName + '.'; term.typed = ''; } else term.msg = 'Type a name first (letters and numbers, up to 12).'; }, { hot: true });
+    text(term.msg || 'Other players see your name over your head.', 26, 560, 26, term.msg ? '#ffd84a' : 'rgba(239,230,210,.75)');
+  } else {
+    const r = net.room;
+    if (!r || !r.name) {
+      const lines = !r ? ['You\'re offline right now.', 'Rooms need the online game.'] : ['On Claude Artifacts there are no room codes:', 'everyone with the page open plays together.', 'To play with friends using codes, use the', 'GitHub version: beedrix5.github.io/Tile-By-Tile'];
+      lines.forEach((l, i) => text(l, 26, 150 + i * 52, 32));
+    } else {
+      text('ROOM', 26, 120, 26, 'rgba(239,230,210,.75)');
+      text(r.name, 26, 166, 50, '#ffd84a', 800);
+      const st = netStatusText(); text(st.length > 44 ? st.slice(0, 43) + '…' : st, 500, 106, 22, 'rgba(239,230,210,.75)');
+      g.fillStyle = 'rgba(239,230,210,.12)'; g.fillRect(500, 130, 500, 66);
+      text(term.typed ? term.typed + '_' : 'Type a room code', 520, 163, 34, term.typed ? '#efe6d2' : 'rgba(239,230,210,.5)', 700);
+      termKeyboard(btn, 214, 16);
+      const rw = 188;
+      btn(24, 444, rw, 66, 'DELETE', () => { term.typed = term.typed.slice(0, -1); });
+      btn(24 + (rw + 7), 444, rw, 66, 'CLEAR', () => { term.typed = ''; });
+      btn(24 + (rw + 7) * 2, 444, rw, 66, 'JOIN', () => { if (term.typed) { term.msg = 'Joining ' + term.typed + '…'; showMsg('Joining room ' + term.typed + '…', 3); goRoom(term.typed); } else term.msg = 'Type a code first.'; }, { hot: true });
+      btn(24 + (rw + 7) * 3, 444, rw, 66, 'PRIVATE', () => { const A = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[Math.floor(Math.random() * A.length)]; showMsg('Making private room ' + c + '…', 3); goRoom(c); });
+      btn(24 + (rw + 7) * 4, 444, rw, 66, 'PUBLIC', () => { if (r.name !== 'main') goRoom('main'); else term.msg = 'You\'re already in the public room.'; }, { off: r.name === 'main' });
+      text(term.msg || 'Give your code to friends: everyone in the same room plays together.', 26, 560, 26, term.msg ? '#ffd84a' : 'rgba(239,230,210,.75)');
+    }
+  }
+}
+const termPanel = makePanel(1024, 640, 1.7, drawTerm);
+termPanel.live = true; termPanel.near = 5;
+termPanel.mesh.position.set(7.2, 1.27, 22.6); termPanel.mesh.rotation.set(0, -Math.PI / 2, 0, 'YXZ'); termPanel.mesh.rotateX(-.2);
+
+// ---------- the map menu: Y (left controller) in VR, L on desktop ----------
+const MAPS = [
+  { k: 'lobby', label: 'LOBBY', name: 'Lobby', col: '#e3b91f', at: () => LOBBY_SPAWN, msg: 'Back in the lobby.' },
+  { k: 'jungle', label: 'JUNGLE', name: 'Jungle', col: '#e3b91f', at: () => ARENA_SPAWN, msg: 'THE JUNGLE. Rip some monkes. The pond washes the blood off.' },
+  { k: 'caves', label: 'CAVES', name: 'Caves', col: '#2ab8ff', at: () => CAVE_SPAWN, msg: 'THE CAVES. Dark, tight, full of monkes. Climb the rocks to the high ledge.' },
+  { k: 'mall', label: 'MALL', name: 'Mall', col: '#ff4fc8', at: () => MALL_SPAWN, msg: 'THE MALL. Closed for good. Take the escalators to the top floor.' },
+  { k: 'butcher', label: 'BUTCHER', name: 'Butcher', col: '#ff3a2a', at: () => BUTCHER_SPAWN, msg: 'THE BUTCHER. Meat on every hook. Climb the steps to the catwalk.' },
+  { k: 'hospital', label: 'HOSPITAL', name: 'Hospital', col: '#5dffb0', at: () => HOSPITAL_SPAWN, msg: 'THE HOSPITAL. Nobody got better here. Whatever you see down the corridor, don\'t stare at it.', warn: 'Scarier than the rest. Beware!' },
+  { k: 'snow', label: 'SNOW', name: 'Snow', col: '#bfe6ff', at: () => SNOW_SPAWN, msg: 'THE SNOW. Cold, dark pines. Blood shows up nicely out here.' },
+  { k: 'carnival', label: 'CARNIVAL', name: 'Carnival', col: '#ff6a3a', at: () => CARNIVAL_SPAWN, msg: 'THE CARNIVAL. The rides still turn. Nobody is running them.' },
+  { k: 'city', label: 'CITY', name: 'City', col: '#9a7aff', at: () => CITY_SPAWN, yaw: Math.PI / 2, msg: 'THE CITY. Climb the fire escapes and cross the rooftops on the planks.' },
+  { k: 'desert', label: 'DESERT', name: 'Desert', col: '#e8a050', at: () => DESERT_SPAWN, msg: 'THE DESERT. Climb the boulders up the mesas. Mind the cacti.' },
+  { k: 'pit', label: 'MONSTER', name: 'Be the Monster', col: '#a040ff', at: () => PIT_SPAWN, locked: () => !pitOpen(), warn: 'Multiplayer only', msg: 'THE PIT. One of you becomes the giant MONSTER. The monster destroys. Everyone else survives.' },
+];
+function goMap(m) {
+  if (m.locked && m.locked()) { showMsg('Be the Monster is multiplayer only. It opens when another player is in your room.', 3.5); return false; }
+  if (self.monster && m.k !== 'pit') setMonster(false, true);
+  teleport(m.at(), m.yaw || 0); showMsg(m.msg, 4.5); return true;
+}
+// VR: a board that appears in front of you. Poke a map to go there.
+const mapMenu = { open: false };
+function drawMapMenu(g, W, H, btn) {
+  g.fillStyle = 'rgba(12,11,6,.96)'; g.beginPath(); g.roundRect ? g.roundRect(2, 2, W - 4, H - 4, 26) : g.rect(2, 2, W - 4, H - 4); g.fill();
+  g.strokeStyle = '#e3b91f'; g.lineWidth = 5; g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#e3b91f'; g.font = '800 46px Rubik, sans-serif'; g.fillText('MAPS', 28, 50);
+  g.fillStyle = 'rgba(239,230,210,.75)'; g.font = '600 24px Rubik, sans-serif'; g.fillText('Poke a map to go there · Y closes', 190, 52);
+  const cw = 240, ch = 214;
+  MAPS.forEach((m, i) => {
+    const x = 16 + (i % 4) * (cw + 10), y = 96 + Math.floor(i / 4) * (ch + 10), lock = m.locked && m.locked(), here = zoneKey(HEAD.x) === m.k;
+    btn(x, y, cw, ch, '', () => { if (goMap(m)) closeMapMenu(); }, { color: lock ? '#1a1812' : '#1e1c14', sel: here });
+    g.save(); g.beginPath(); g.rect(x, y, cw, ch); g.clip();
+    g.globalAlpha = .22; g.fillStyle = m.col; g.fillRect(x, y, cw, ch); g.globalAlpha = lock ? .35 : 1;
+    g.translate(x + cw / 2, y + 86); g.scale(.78, .78); drawPortalIcon(g, lock ? 'LOCKED' : m.label, now); g.restore();
+    g.globalAlpha = 1; g.textAlign = 'center'; g.fillStyle = '#efe6d2'; g.font = '800 30px Rubik, sans-serif'; g.fillText(m.name.toUpperCase(), x + cw / 2, y + 170);
+    if (m.warn) { g.fillStyle = m.k === 'hospital' ? '#ff5a4a' : '#c8a8ff'; g.font = '700 18px Rubik, sans-serif'; g.fillText(m.warn, x + cw / 2, y + 198); }
+    if (here) { g.fillStyle = '#ffd84a'; g.font = '800 18px Rubik, sans-serif'; g.fillText('YOU ARE HERE', x + cw / 2, y + 18); }
+  });
+  btn(16 + 3 * (cw + 10), 96 + 2 * (ch + 10), cw, ch, 'CLOSE', closeMapMenu, { font: 36 });
+}
+const mapPanel = makePanel(1024, 768, .86, drawMapMenu);
+mapPanel.mesh.visible = false; mapPanel.mesh.renderOrder = 980; mapPanel.near = 3;
+function openMapMenu() {
+  if (mode === 'desk') { openMapOverlay(); return; }
+  const f = selfFwd();
+  mapPanel.mesh.position.copy(HEAD).addScaledVector(f, .62); mapPanel.mesh.position.y -= .12;
+  mapPanel.mesh.lookAt(HEAD.x, mapPanel.mesh.position.y + .05, HEAD.z);
+  mapPanel.mesh.visible = true; mapMenu.open = true; mapMenu.at = HEAD.clone(); mapPanel.armed = {}; mapPanel.dirty = true;
+}
+function closeMapMenu() { mapPanel.mesh.visible = false; mapMenu.open = false; if (!$('#mapMenu').hidden) closeMapOverlay(); }
+function toggleMapMenu() { if (mapMenu.open || !$('#mapMenu').hidden) closeMapMenu(); else openMapMenu(); }
+function updateMapMenu() {
+  if (mapMenu.open && (mode !== 'vr' || HEAD.distanceTo(mapMenu.at) > 1.6)) { mapPanel.mesh.visible = false; mapMenu.open = false; }
+  if (mapMenu.open && Math.floor(now * 4) !== Math.floor((now - 1 / 60) * 4)) mapPanel.dirty = true; // the icons move a little
+}
+// desktop: a menu on top of the game
+function fillMapOverlay() {
+  const grid = $('#mmGrid'); grid.innerHTML = '';
+  for (const m of MAPS) {
+    const lock = m.locked && m.locked(), b = document.createElement('button');
+    b.type = 'button'; b.className = 'map' + (lock ? ' lock' : ''); b.style.setProperty('--c', m.col);
+    const cv = document.createElement('canvas'); cv.width = 160; cv.height = 140;
+    const g = cv.getContext('2d'); g.translate(80, 78); g.scale(.7, .7); drawPortalIcon(g, lock ? 'LOCKED' : m.label, 0);
+    const nm = document.createElement('b'); nm.textContent = m.name;
+    b.append(cv, nm);
+    if (zoneKey(HEAD.x) === m.k) { const s = document.createElement('small'); s.textContent = 'You are here'; b.append(s); }
+    else if (m.warn) { const s = document.createElement('small'); s.textContent = m.warn; b.append(s); }
+    b.addEventListener('click', () => { if (goMap(m)) closeMapOverlay(); });
+    grid.append(b);
+  }
+}
+function openMapOverlay() {
+  if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { }
+  fillMapOverlay(); $('#mapMenu').hidden = false; const f = $('#mmGrid button'); f && f.focus();
+}
+function closeMapOverlay() {
+  $('#mapMenu').hidden = true;
+  if (mode === 'desk') try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
+}
+$('#mmClose').addEventListener('click', closeMapOverlay);
+$('#mapMenu').addEventListener('click', e => { if (e.target === $('#mapMenu')) closeMapOverlay(); });
+preview && setTag(preview, myName);
+
 // ---------- the online menu: Tab in game, or the ☰ button ----------
 function goRoom(v) {
   v = String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) || 'main';
@@ -5094,7 +5450,7 @@ async function startVR2(auto) {
     mode = 'vr'; gameOn = true; $('#ui').classList.add('hide');
     camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
     heal(true); teleport(LOBBY_SPAWN, 0); rig.position.y = 0;
-    showMsg('Push the floor with your hands to move. The yellow portal behind you goes to the jungle.', 6);
+    showMsg('Push the floor with your hands to move. Press Y for the map menu. Poke the computer on your right to change your colour, name and room.', 7);
     session.addEventListener('end', () => { mode = 'menu'; $('#ui').classList.remove('hide'); camera.position.set(0, 1.15, 0); });
   } catch (e) {
     if (auto) return; // no launch session: stay on the menu, the button still works
