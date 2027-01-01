@@ -5736,11 +5736,11 @@ function miniiThink(m, text) {
   // a yes or no question: score it by topic and personality
   let p = null, topic = '';
   for (const [k, re, fn] of TOPICS) if (re.test(q)) { p = fn(P, mood, bond); topic = k; break; }
-  if (p === null) { if (!asking) return { act: 'listen' }; p = .5; }
-  // it doesn't really know: it guesses, leaning a little toward what it's like
-  const g = .5 + (p - .5) * .3 + (Math.random() - .5);
-  if (Math.random() < .08) return { act: 'shrug', topic };
-  return { act: g > .5 ? 'yes' : 'no', topic };
+  if (p === null) { if (!asking) return { act: 'listen' }; p = noise * .7 + (P.friendly * .5 + bond * .5) * .3; }
+  if (/\b(not|never)\b/.test(q)) p = 1 - p;
+  p += (noise - .5) * .18 + (Math.random() - .5) * .16;
+  if (Math.abs(p - .5) < .04) return { act: 'shrug', topic };
+  return { act: p > .5 ? 'yes' : 'no', topic };
 }
 // when the words can't be made out (no speech recognition), it still hears your voice and answers how it feels
 function miniiThinkWordless(m) {
@@ -5885,7 +5885,8 @@ function animMinii(m, dt, moving, speed) {
   if (moving) { const ph = t * (8 + speed * 2); M.body.position.y = Math.abs(Math.sin(ph)) * .22; M.body.rotation.x = .25; for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-.6 + Math.sin(ph + (a.userData.s > 0 ? 0 : Math.PI)) * .9, 0, .15 * a.userData.s)); a.quaternion.slerp(_mq, .4); } }
   else { M.body.position.y = Math.sin(t * 2.2) * .015; restArms(M); }
   // look up at you when it's near
-  if (!moving && !m.act) { const dy = HEAD.y - (m.pos.y + .35), dh = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z); M.head.rotation.x = -clamp(Math.atan2(dy, Math.max(dh, .2)), -.2, .8) * .8; M.head.rotation.z = Math.sin(t * .7) * .06; }
+  if (!moving && !m.act && m.sniff && m.mode !== 'shoulder') { M.head.rotation.x = .45 + Math.sin(t * 3) * .08; M.head.rotation.y = Math.sin(t * 1.3) * .5; M.body.rotation.x = .2; }
+  else if (!moving && !m.act) { const dy = HEAD.y - (m.pos.y + .35), dh = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z); M.head.rotation.x = -clamp(Math.atan2(dy, Math.max(dh, .2)), -.2, .8) * .8; M.head.rotation.z = Math.sin(t * .7) * .06; }
   if (!m.act && m === minii.pet && ears.hearing) { M.head.rotation.z = .38; M.head.rotation.x -= .15; M.body.rotation.x = -.08; }
   if (!m.act) return;
   m.actT += dt;
@@ -6001,17 +6002,41 @@ function updatePet(dt) {
     return;
   }
   // where it wants to be: a little behind you and to the side
-  const bond = mData(m.def.id).bond, off = bond < .12 ? 1.3 : .85, f = selfFwd(), tx = HEAD.x + f.x * off - f.z * .5, tz = HEAD.z + f.z * off + f.x * .5;
+  const bond = mData(m.def.id).bond, near = bond < .12 ? 2.2 : 1.4;   // shy ones stay a bit further off
+  // pick somewhere to go: close to you, but its own idea of where
+  const dYou = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
+  m.goalT = (m.goalT || 0) - dt;
+  if (!m.goal) m.goal = new V3(m.pos.x, 0, m.pos.z);
+  const goalFromYou = Math.hypot(m.goal.x - HEAD.x, m.goal.z - HEAD.z);
+  if (dYou > 3.2 || goalFromYou > 3.2) {   // you've walked off: catch up, to a spot beside you
+    const a = Math.atan2(m.pos.x - HEAD.x, m.pos.z - HEAD.z) + R(-.6, .6), r = R(.9, near);
+    m.goal.set(HEAD.x + Math.sin(a) * r, 0, HEAD.z + Math.cos(a) * r); m.goalT = R(2, 4); m.sniff = false;
+  } else if (m.goalT <= 0) {
+    // wander: a new spot near you, sometimes right up to you, sometimes off to explore
+    const P = m.P, pick = Math.random();
+    if (pick < .25 + bond * .2) { const a = R(0, 6.28); m.goal.set(HEAD.x + Math.sin(a) * .7, 0, HEAD.z + Math.cos(a) * .7); }
+    else { const a = R(0, 6.28), r = R(1, 2.6 + P.playful * .6); m.goal.set(HEAD.x + Math.sin(a) * r, 0, HEAD.z + Math.cos(a) * r); }
+    m.goalT = R(2.5, 6) + P.sleepy * 3; m.sniff = Math.random() < .4;
+  }
+  const tx = m.goal.x, tz = m.goal.z;
   const far = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
   if (zoneKey(m.pos.x) !== zoneKey(HEAD.x) || far > 14 || Math.abs(HEAD.y - m.pos.y) > 6) { if (!m.stay || zoneKey(m.pos.x) !== zoneKey(HEAD.x)) { m.stay = false; placeNear(m, HEAD); squeak(m, 'happy', m.pos); } }
   let moving = false, speed = 0;
   const busy = m.act && m.act !== 'hide';
   if (!m.stay && !busy) {
     const dx = tx - m.pos.x, dz = tz - m.pos.z, d = Math.hypot(dx, dz);
-    if (d > .35) { speed = Math.min(4.5, d * 2.6); moving = true; m.pos.x += dx / d * speed * dt; m.pos.z += dz / d * speed * dt; m.yaw = Math.atan2(dx, dz); }
+    if (d > .2) {
+      // a toddle when exploring, a scamper when it's behind
+      const want = dYou > 3 ? Math.min(5, 2 + dYou) : 1.1 + m.P.playful * .5;
+      m.spd = (m.spd || 0) + (want - (m.spd || 0)) * Math.min(1, dt * 4); speed = Math.min(m.spd, d * 3);
+      moving = true; m.pos.x += dx / d * speed * dt; m.pos.z += dz / d * speed * dt; m.yaw = Math.atan2(dx, dz);
+      if (m.stuckP && m.stuckP.distanceTo(m.pos) < .01) m.goalT = 0;   // walked into something: pick somewhere else
+      (m.stuckP = m.stuckP || new V3()).copy(m.pos);
+    } else m.spd = 0;
   }
   if (!moving) socialize(m, dt);
   if (m.friend) { m.yaw = Math.atan2(m.friend.pos.x - m.pos.x, m.friend.pos.z - m.pos.z); }
+  else if (!moving && m.sniff && !m.act) { m.yaw += Math.sin(now * .9) * dt * .8; }
   else if (!moving) { const dx = HEAD.x - m.pos.x, dz = HEAD.z - m.pos.z; if (Math.hypot(dx, dz) > .2 && (!m.act || m.act === 'nod' || m.act === 'shake' || m.act === 'shrug' || m.act === 'wave' || m.act === 'hop')) m.yaw = Math.atan2(dx, dz); }
   // walls push it back, gravity pulls it down
   _mw.set(m.pos.x, m.pos.y + .18, m.pos.z); pushOut(_mw, .14, null); m.pos.x = _mw.x; m.pos.z = _mw.z;
