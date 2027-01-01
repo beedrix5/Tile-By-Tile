@@ -2894,6 +2894,7 @@ function respawn() {
 
 // ---------- grabbing ----------
 const tmpC = new V3();
+const DESK_REACH = 2;
 function tryGrab(h, desk) {
   const o = other(h);
   if (desk && o.held && o.held.type === 'debris' && o.held.d.saw) { h.held = { type: 'rev' }; return; }
@@ -2909,9 +2910,10 @@ function tryGrab(h, desk) {
   if (desk) { camera.getWorldPosition(ro); camera.getWorldDirection(rd); }
   const score = (c, r) => {
     if (!desk) return h.pos.distanceTo(c) - r;
-    const t = c.clone().sub(ro).dot(rd); if (t < .1 || t > 2.3) return 1e9;
+    // desktop reach: 2 m, and the thing under the crosshair wins, not whatever is nearest along the line
+    const t = c.clone().sub(ro).dot(rd); if (t < .1 || t > DESK_REACH) return 1e9;
     const perp = ro.clone().addScaledVector(rd, t).distanceTo(c);
-    return perp < r + .1 ? t + perp * 3 : 1e9;
+    return perp < r + .05 ? perp * 6 + t * .4 : 1e9;
   };
   for (const d of debris) { if (d.held) continue; const s = d.pick ? pickGrabScore(d, score) : d.saw ? sawGrabScore(d, score) : score(d.obj.position, d.r); if (s < bd) { bd = s; best = { d, c: d.obj.position.clone() }; } }
   for (const n of npcs) {
@@ -5131,10 +5133,10 @@ function sawHome() {
 }
 sawHome();
 const sawGrip = () => mode !== 'desk' ? PICK_GRIP : keys.ShiftLeft || keys.ShiftRight ? SAW_DESK_UP : SAW_DESK_FLAT;
-function sawGrabScore(d, score) {
-  d.obj.updateMatrixWorld(true); let best = score(d.obj.position, .12);
-  for (const pt of [new V3(0, .15, .02), new V3(0, .35, 0), new V3(0, .55, 0), new V3(0, .72, 0)]) best = Math.min(best, score(d.obj.localToWorld(pt), .1));
-  return best - .03;
+function sawGrabScore(d, score) {   // by the handle and body, not anywhere along the blade
+  d.obj.updateMatrixWorld(true); let best = score(d.obj.position, .1);
+  for (const pt of [new V3(0, .15, .02), new V3(0, .35, 0)]) best = Math.min(best, score(d.obj.localToWorld(pt), .08));
+  return best;
 }
 function sawGrabbed(h, d) {
   d.qRel.copy(sawGrip()); d.flat = false; saw.freeT = 0;
@@ -5923,7 +5925,7 @@ function grabMinii(h, desk) {
   miniiCenter(m, _sh);
   if (desk) {
     const ro = HEAD, rd = _sr.set(0, 0, -1).applyQuaternion(HEADQ), t = _sh.clone().sub(ro).dot(rd);
-    if (t < .1 || t > 2.3 || ro.clone().addScaledVector(rd, t).distanceTo(_sh) > .26) return false;
+    if (t < .1 || t > DESK_REACH || ro.clone().addScaledVector(rd, t).distanceTo(_sh) > .22) return false;
   } else if (h.pos.distanceTo(_sh) > .17) return false;
   h.held = { type: 'minii' }; m.hold = h; m.mode = 'held'; m.act = null; m.stay = false;
   buzz(h, .5, 50); squeak(m, m.P.brave < .4 && mData(m.def.id).bond < .12 ? 'scared' : 'happy', m.pos);
