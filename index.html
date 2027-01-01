@@ -3057,9 +3057,27 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 let yaw = 0, pitch = 0;
 function setDeskYaw(v) { yaw = v; pitch = 0; }
-canvas.addEventListener('click', () => { if (mode === 'desk' && document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { } } });
+canvas.addEventListener('click', () => { if (mode === 'desk' && document.pointerLockElement !== canvas) { lockMouse(); } });
 document.addEventListener('pointerlockchange', () => { $('#tip').classList.toggle('hide', document.pointerLockElement === canvas); });
-addEventListener('mousemove', e => { if (mode === 'desk' && document.pointerLockElement === canvas) { yaw -= e.movementX * .0022; pitch = clamp(pitch - e.movementY * .0022, -1.45, 1.45); } });
+// grab the mouse. Raw input (where the browser has it) skips the pointer acceleration that makes some browsers report
+// a huge jump now and then; if it's refused, lock it the ordinary way
+function lockMouse() {
+  try {
+    const r = canvas.requestPointerLock({ unadjustedMovement: true });
+    if (r && r.catch) r.catch(() => { try { const r2 = canvas.requestPointerLock(); r2 && r2.catch && r2.catch(() => { }); } catch (e) { } });
+  } catch (e) { try { canvas.requestPointerLock(); } catch (e2) { } }
+}
+// some browsers now and then send one mouse move hundreds of pixels long that never happened, which flicks the view:
+// a move far bigger than the recent ones is dropped
+const mouseAvg = { v: 8, skip: 0 };
+addEventListener('mousemove', e => {
+  if (mode !== 'desk' || document.pointerLockElement !== canvas || window.__nomouse) return;
+  const mx = e.movementX || 0, my = e.movementY || 0, m = Math.hypot(mx, my);
+  if (m > 90 && m > mouseAvg.v * 7 && mouseAvg.skip < 3) { mouseAvg.skip++; return; }
+  mouseAvg.skip = 0; mouseAvg.v += (Math.max(m, 4) - mouseAvg.v) * .15;
+  yaw -= mx * .0022; pitch = clamp(pitch - my * .0022, -1.45, 1.45);
+});
+document.addEventListener('pointerlockchange', () => { mouseAvg.v = 8; mouseAvg.skip = 0; });
 canvas.addEventListener('mousedown', e => { if (mode !== 'desk') return; initAudio(); if (e.button === 0 && document.pointerLockElement === canvas && deskPanelClick()) return; if (e.button === 0) hands.right.grip = true; if (e.button === 2) hands.left.grip = true; });
 addEventListener('mouseup', e => { if (e.button === 0) hands.right.grip = false; if (e.button === 2) hands.left.grip = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -4719,7 +4737,7 @@ function startDesk() {
   initAudio(); startAmbience(); startMusic(); gameOn = true; mode = 'desk'; $('#ui').classList.add('hide'); $('#hud').classList.remove('hide');
   yaw = 0; pitch = 0; rig.rotation.set(0, 0, 0); camera.position.set(0, 1.15, 0); rig.position.copy(LOBBY_SPAWN); rig.updateMatrixWorld(true);
   heal(true); teleport(LOBBY_SPAWN, 0);
-  try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
+  lockMouse();
   showMsg('Welcome to the facility. Press L for the map menu. The computer on your right changes your colour, name and room.', 5);
 }
 $('#deskBtn').addEventListener('click', startDesk);
@@ -5648,7 +5666,7 @@ function openMapOverlay() {
 }
 function closeMapOverlay() {
   $('#mapMenu').hidden = true;
-  if (mode === 'desk') try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
+  if (mode === 'desk') lockMouse();
 }
 $('#mmClose').addEventListener('click', closeMapOverlay);
 $('#mapMenu').addEventListener('click', e => { if (e.target === $('#mapMenu')) closeMapOverlay(); });
@@ -5682,7 +5700,7 @@ function openNetMenu() {
 }
 function closeNetMenu() {
   $('#netMenu').hidden = true; clearInterval(nmTimer); $('#nmIn').blur();
-  if (mode === 'desk') try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => { }); } catch (e) { }
+  if (mode === 'desk') lockMouse();
 }
 function toggleNetMenu() { if ($('#netMenu').hidden) openNetMenu(); else closeNetMenu(); }
 $('#menuBtn').addEventListener('click', openNetMenu);
