@@ -62,6 +62,8 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
 #miniiBox .box{width:min(560px,100%);max-height:100%;overflow:auto;background:var(--night);color:var(--bone);border:2px solid #7ad8ff;border-radius:14px;padding:20px;font:16px/1.5 Rubik,sans-serif}
 #miniiBox h2{margin:0 0 2px;font-size:26px;color:#7ad8ff}
 #miniiBox p{margin:0 0 12px;font-size:14px;opacity:.85}
+#mbBondBar{height:10px;border-radius:5px;background:#2a2614;overflow:hidden;margin:0 0 8px}#mbBond{height:100%;width:0;background:linear-gradient(90deg,#7ad8ff,#5dff9a)}
+#mbEars{min-height:0;padding:7px 12px;font-size:14px}#mbEarsNote{font-size:13px!important;opacity:.7!important}#mbHeard{font-style:italic;color:#5dff9a;min-height:1em}
 #mbForm{display:flex;gap:8px;margin-bottom:12px}
 #mbIn{flex:1;min-width:0;font:16px Rubik,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid #7ad8ff;background:#17150c;color:var(--bone)}
 #mbQuick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
@@ -114,7 +116,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend them in the lobby's SHOP, down the corridor on the left: grab an item to buy it, wear it, or take it off. The statue at the back shows your look.</li>
           <li>The computer in the start room: poke its screen to change your fur colour, set the name other players see over your head, or join a room with a code.</li>
           <li>Maps: there are 9, plus Be the Monster: the jungle, caves, mall, butcher's meat plant, hospital, snowy forest, carnival, city rooftops and desert canyon. Open the map menu and pick one. Each map has a portal back to the lobby. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
-          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Hold your hand against the glass (desktop: look at it and hold left click) and wait for it to come to you. Then it follows you around. Ask it yes or no questions, or ask it to dance: in VR, look at it up close; on desktop, press N. There are 8 to find, each with its own colour and personality.</li>
+          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Press ADOPT on the stand to take it home (hold your hand to the glass first, if you like: it comes over to say hi). Then it follows you. Talk to it: in VR, look at it and speak, or use the board beside it; on desktop, press N. It answers yes or no with its head, dances if it wants to, and squeaks. The more you talk to it, the more it trusts you and the more its personality grows. There are 8, each with its own colour and personality.</li>
           <li>Section B: go through the door under the catwalk in the main hall. Step into the red corridors and the cage opens: run through all four to the green EXIT before the monsters catch you. Each escape pays 75 coins, and your best time goes on the board. Stairs in the checkpoint room go down to the basement.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
@@ -171,7 +173,12 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
   <div class="box">
     <h2 id="mbName">Ask your minii</h2>
     <p id="mbAbout"></p>
-    <form id="mbForm"><input id="mbIn" maxlength="60" autocomplete="off" placeholder="Ask a yes or no question, like: do you like me?" aria-label="Your question"><button type="submit">Ask</button></form>
+    <div id="mbBondBar"><div id="mbBond"></div></div>
+    <p id="mbInfo"></p>
+    <div class="row" style="margin:0 0 4px"><button id="mbEars" type="button">🎤 Talking out loud: on</button></div>
+    <p id="mbEarsNote"></p>
+    <p id="mbHeard"></p>
+    <form id="mbForm"><input id="mbIn" maxlength="60" autocomplete="off" placeholder="Say something, or ask a yes or no question" aria-label="Your question"><button type="submit">Ask</button></form>
     <div id="mbQuick"></div>
     <div class="row"><button id="mbSwap" type="button" hidden>Swap minii</button><button id="mbClose" type="button" class="vr">Back to the game</button></div>
   </div>
@@ -3319,7 +3326,7 @@ function updateHands(dt) {
     if (h.vel.length() > 25) h.vel.setLength(25);
     h.punchCd -= dt;
     if (h.intact) {
-      if (h.grip && !h.gripPrev) tryGrab(h, !vr);
+      if (h.grip && !h.gripPrev && !(!vr && h === hands.right && deskDomeReach(_ddTmp))) tryGrab(h, !vr);
       if (!h.grip && h.gripPrev) releaseHeld(h);
     }
     h.gripPrev = h.grip;
@@ -5673,55 +5680,77 @@ function squeak(m, kind, pos) {
   else chirp(t0, base * kind, base * kind * 1.05, .11, .12);   // a number: one note, for dancing
 }
 
-// ---- the small AI: what did you ask, and what does this minii think about it?
+// ---- the small AI: what did you say, and what does this minii think about it?
+// Each minii remembers how much you've talked and what about, and its personality drifts with it:
+// praise makes it friendlier, dancing together makes it a better dancer, meanness makes it grumpy, and so on.
 function hash01(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
+const TRAITS = ['friendly', 'brave', 'playful', 'dance', 'hungry', 'gore', 'sleepy', 'grumpy'];
+const BONDS = [[0, 'Shy'], [.12, 'Curious'], [.3, 'Friendly'], [.55, 'Close'], [.8, 'Best friends']];
+const bondName = b => BONDS.filter(x => b >= x[0]).pop()[1];
+function mData(id) {
+  miniiSave.data = miniiSave.data || {};
+  const d = miniiSave.data[id] || (miniiSave.data[id] = { talks: 0, bond: 0, d: {} });
+  d.d = d.d || {}; return d;
+}
+function traitsOf(def) { const d = mData(def.id).d, P = {}; for (const k of TRAITS) P[k] = clamp(def.p[k] + (d[k] || 0), 0, 1); return P; }
+function shiftTrait(m, k, v) { v *= .5; const d = mData(m.def.id).d; d[k] = clamp((d[k] || 0) + v, -.6, .6); m.P = traitsOf(m.def); }
 const TOPICS = [
-  [/\b(like|love|lik|luv)s? (me|us)\b|\bmy (friend|buddy|pal)\b|\b(friends|trust me|miss me)\b/, (P, mood) => P.friendly * .75 + mood * .35],
-  [/\b(scared|afraid|frightened|nervous|spooked|terrified)\b/, P => 1 - P.brave],
-  [/\b(brave|tough|strong|fearless)\b/, P => P.brave],
-  [/\b(hungry|starving|banana|bananas|food|eat|snack|feed)\b/, P => P.hungry],
-  [/\b(blood|bloody|gore|rip|ripping|kill|killing|guts|fight|fighting|violence|murder|hurt)\b/, P => P.gore],
-  [/\b(tired|sleepy|sleep|nap|bed|rest)\b/, P => P.sleepy],
-  [/\b(sad|upset|lonely|crying)\b/, (P, mood) => 1 - (.25 + mood * .75)],
-  [/\b(happy|okay|ok|alright|good|fine|glad)\b/, (P, mood) => .25 + mood * .75],
-  [/\b(danc|dance|dancing|boogie)/, P => P.dance],
-  [/\b(play|fun|game|games|toys?)\b/, P => P.playful],
-  [/\b(grumpy|angry|mad|annoyed|cranky)\b/, (P, mood) => P.grumpy * .7 + (1 - mood) * .3],
-  [/\b(cute|adorable|baby|small|tiny|little)\b/, () => .9],
-  [/\b(monsters?|ghosts?|hospital|dark|basement)\b/, P => P.brave * .8],
-  [/\b(minii|monke|monkey|ape)\b/, () => .95],
-  [/\b(real|alive)\b/, () => .85],
-  [/\b(smart|clever)\b/, (P) => .6 + P.playful * .2],
+  ['love', /\b(like|love|lik|luv)s? (me|us)\b|\bmy (friend|buddy|pal)\b|\b(friends|trust me|miss me)\b/, (P, mood, bond) => P.friendly * .55 + mood * .25 + bond * .4],
+  ['scared', /\b(scared|afraid|frightened|nervous|spooked|terrified)\b/, P => 1 - P.brave],
+  ['brave', /\b(brave|tough|strong|fearless)\b/, P => P.brave],
+  ['food', /\b(hungry|starving|banana|bananas|food|eat|snack|feed)\b/, P => P.hungry],
+  ['blood', /\b(blood|bloody|gore|rip|ripping|kill|killing|guts|fight|fighting|violence|murder|hurt)\b/, P => P.gore],
+  ['sleep', /\b(tired|sleepy|sleep|nap|bed|rest)\b/, P => P.sleepy],
+  ['sad', /\b(sad|upset|lonely|crying)\b/, (P, mood) => 1 - (.25 + mood * .75)],
+  ['happy', /\b(happy|okay|ok|alright|good|fine|glad)\b/, (P, mood) => .25 + mood * .75],
+  ['dance', /\b(danc|dance|dancing|boogie)/, P => P.dance],
+  ['play', /\b(play|fun|game|games|toys?)\b/, P => P.playful],
+  ['grumpy', /\b(grumpy|angry|mad|annoyed|cranky)\b/, (P, mood) => P.grumpy * .7 + (1 - mood) * .3],
+  ['cute', /\b(cute|adorable|baby|small|tiny|little)\b/, () => .9],
+  ['spooky', /\b(monsters?|ghosts?|hospital|dark|basement)\b/, P => P.brave * .8],
+  ['monke', /\b(minii|monke|monkey|ape)\b/, () => .95],
+  ['real', /\b(real|alive)\b/, () => .85],
+  ['smart', /\b(smart|clever)\b/, P => .6 + P.playful * .2],
 ];
+// talking about a thing a lot nudges the matching trait
+const TOPIC_GROWTH = { blood: ['gore', .015], food: ['hungry', .01], scared: ['brave', .012], spooky: ['brave', .01], play: ['playful', .015], sleep: ['sleepy', .01], dance: ['dance', .01], love: ['friendly', .01], sad: ['friendly', .008] };
 function miniiThink(m, text) {
-  const q = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9?' ]/g, ' ').replace(/\s+/g, ' ') + ' ', P = m.def.p;
+  const q = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9?' ]/g, ' ').replace(/\s+/g, ' ') + ' ', P = m.P, bond = mData(m.def.id).bond;
   const asking = /\?\s*$/.test(q.trim()) || /^ (do|does|did|are|is|am|can|could|will|would|should|have|has|was|were|r|u|you|want|wanna|shall) /.test(q);
   const wantsDance = /\b(dance|boogie|groove|bust a move)\b/.test(q) && !/\b(like|love|enjoy|good at|favou?rite)\b/.test(q);
-  const noise = hash01(q.trim() + m.def.id), mood = m.mood;
+  const noise = hash01(q.trim() + m.def.id + Math.floor(bond * 10)), mood = m.mood;
   if (!q.trim()) return null;
-  if (wantsDance) { const will = P.dance * .75 + mood * .35 + (noise - .5) * .3 - P.sleepy * .15; return will > .5 ? { act: 'dance' } : { act: 'refuse' }; }
+  // a shy minii that hardly knows you sometimes just hides instead of answering
+  if (bond < .12 && Math.random() < (1 - bond / .12) * (1 - P.brave) * .5 && !/\b(hi|hello|hey)\b/.test(q)) return { act: 'shy' };
+  if (wantsDance) { const will = P.dance * .7 + mood * .3 + bond * .25 + (noise - .5) * .3 - P.sleepy * .15; return will > .55 ? { act: 'dance', topic: 'dance' } : { act: 'refuse', topic: 'dance' }; }
   if (/\b(follow|come here|come on|come with|with me|let s go|lets go)\b/.test(q)) return { act: 'follow' };
   if (/\b(stay|wait here|wait|sit|stop following)\b/.test(q)) return P.grumpy > .8 && mood < .5 ? { act: 'no' } : { act: 'stay' };
-  if (/\b(jump|hop)\b/.test(q) && !asking) return mood + P.playful > .6 ? { act: 'hop' } : { act: 'no' };
-  if (/\b(spin|twirl|turn around)\b/.test(q)) return { act: 'spin' };
+  if (/\b(jump|hop)\b/.test(q) && !asking) return mood + P.playful > .6 ? { act: 'hop', topic: 'play' } : { act: 'no' };
+  if (/\b(spin|twirl|turn around)\b/.test(q)) return { act: 'spin', topic: 'play' };
   if (/\b(wave|hi|hello|hey|hiya|bye|goodbye)\b/.test(q) && !asking) return { act: 'wave' };
-  if (/\b(good (boy|girl|minii|monke|job)|i love you|love you|you re (cute|the best|adorable|sweet)|so cute|best minii|well done)\b/.test(q)) return { act: 'happy', mood: .2 };
-  if (/\b(stupid|ugly|dumb|hate you|bad minii|you suck|smelly|idiot|go away|shut up)\b/.test(q)) return { act: 'sad', mood: -.3 };
+  if (/\b(good (boy|girl|minii|monke|job)|i love you|love you|you re (cute|the best|adorable|sweet|my best friend)|so cute|best minii|well done|thank you|thanks)\b/.test(q)) return { act: 'happy', mood: .2, praise: 1 };
+  if (/\b(stupid|ugly|dumb|hate you|bad minii|you suck|smelly|idiot|go away|shut up)\b/.test(q)) return { act: 'sad', mood: -.3, mean: 1 };
   // a yes or no question: score it by topic and personality
-  let p = null;
-  for (const [re, fn] of TOPICS) if (re.test(q)) { p = fn(P, mood); break; }
-  if (p === null) { if (!asking) return { act: 'confused' }; p = noise; }
+  let p = null, topic = '';
+  for (const [k, re, fn] of TOPICS) if (re.test(q)) { p = fn(P, mood, bond); topic = k; break; }
+  if (p === null) { if (!asking) return { act: 'listen' }; p = noise * .7 + (P.friendly * .5 + bond * .5) * .3; }
   if (/\b(not|never)\b/.test(q)) p = 1 - p;
   p += (noise - .5) * .18;
-  if (Math.abs(p - .5) < .05) return { act: 'shrug' };
-  return { act: p > .5 ? 'yes' : 'no' };
+  if (Math.abs(p - .5) < .05) return { act: 'shrug', topic };
+  return { act: p > .5 ? 'yes' : 'no', topic };
 }
-
+// when the words can't be made out (no speech recognition), it still hears your voice and answers how it feels
+function miniiThinkWordless(m) {
+  const P = m.P, bond = mData(m.def.id).bond;
+  if (bond < .12 && Math.random() < (1 - P.brave) * .4) return { act: 'shy' };
+  const p = P.friendly * .35 + bond * .35 + m.mood * .2 + Math.random() * .35 - P.grumpy * .2;
+  return { act: p > .55 ? 'yes' : p < .4 ? 'no' : 'shrug' };
+}
 // ---- the minii that follows you, and the one in the dome
 const minii = { pet: null, dome: null, domeT: 0, lastAskT: -9 };
 function makeMiniiState(def) {
   const M = makeMiniiMesh(def.col);
-  return { def, M, pitch: def.pitch, mood: .6, pos: M.g.position, vy: 0, yaw: 0, act: null, actT: 0, actDur: 0, stay: false, petT: 0, idleT: R(3, 7), touchT: 0 };
+  return { def, M, P: traitsOf(def), pitch: def.pitch, mood: .6, pos: M.g.position, vy: 0, yaw: 0, act: null, actT: 0, actDur: 0, stay: false, petT: 0, idleT: R(3, 7), touchT: 0, greetT: 0 };
 }
 function setActivePet(id) {
   if (minii.pet) { scene.remove(minii.pet.M.g); minii.pet = null; }
@@ -5735,17 +5764,45 @@ function placeNear(m, p) {
   m.pos.y = Math.max(groundAt(m.pos.x, m.pos.z, p.y), p.y - 2.2);
 }
 function doAct(m, act, dur) { m.act = act; m.actT = 0; m.actDur = dur; }
-function miniiAnswer(m, text) {
-  const r = miniiThink(m, text); if (!r) return;
+// everything you say shapes it a little
+function miniiGrow(m, r) {
+  const D = mData(m.def.id), before = bondName(D.bond);
+  D.talks++;
+  D.bond = clamp(D.bond + (r.mean ? -.03 : .009 * (1 - D.bond) + (r.praise ? .005 : 0)), 0, 1);
+  if (r.praise) { shiftTrait(m, 'friendly', .025); shiftTrait(m, 'grumpy', -.02); }
+  if (r.mean) { shiftTrait(m, 'friendly', -.035); shiftTrait(m, 'grumpy', .035); shiftTrait(m, 'brave', -.01); }
+  if (r.act === 'dance') shiftTrait(m, 'dance', .02);      // practice makes it a better dancer
+  if (r.act === 'refuse') shiftTrait(m, 'dance', .012);    // and asking again wears it down
+  const g = TOPIC_GROWTH[r.topic]; if (g) shiftTrait(m, g[0], g[1]);
+  saveMiniis(); miniiBoard && (miniiBoard.dirty = true); updateMiniiBoxInfo();
+  const after = bondName(D.bond);
+  if (after !== before && BONDS.findIndex(b => b[1] === after) > BONDS.findIndex(b => b[1] === before)) {
+    const n = m.def.name[0] + m.def.name.slice(1).toLowerCase();
+    setTimeout(() => { showMsg(`${n} trusts you more. You're now: ${after.toUpperCase()}.`, 3.5); doAct(m, 'hop', 1.4); squeak(m, 'happy', m.pos); }, 1800);
+  }
+}
+// what it's become: shown on its board
+function miniiSummary(m) {
+  const D = mData(m.def.id), P = m.P, names = { friendly: 'cuddles', brave: 'adventures', playful: 'playing', dance: 'dancing', hungry: 'snacks', gore: 'blood', sleepy: 'naps', grumpy: 'being grumpy' };
+  const ks = TRAITS.slice().sort((a, b) => P[b] - P[a]);
+  const loves = ks.slice(0, 2).map(k => names[k]).join(' and '), hates = names[ks[ks.length - 1]];
+  const grown = TRAITS.map(k => [k, D.d[k] || 0]).filter(x => Math.abs(x[1]) >= .08).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+  const grew = grown ? ({ friendly: ['friendlier', 'colder'], brave: ['braver', 'more timid'], playful: ['more playful', 'calmer'], dance: ['a better dancer', 'less keen on dancing'], hungry: ['hungrier', 'a picky eater'], gore: ['bloodthirsty', 'squeamish'], sleepy: ['sleepier', 'livelier'], grumpy: ['grumpier', 'sweeter'] }[grown[0]][grown[1] > 0 ? 0 : 1]) : '';
+  return { bond: bondName(D.bond), bondV: D.bond, talks: D.talks, loves, hates, grew };
+}
+function miniiAnswer(m, text, wordless) {
+  const r = wordless ? miniiThinkWordless(m) : miniiThink(m, text); if (!r) return;
   minii.lastAskT = now;
   if (r.mood) m.mood = clamp(m.mood + r.mood, 0, 1);
+  miniiGrow(m, r);
   const n = m.def.name[0] + m.def.name.slice(1).toLowerCase();
   const say = (t, s) => { showMsg(t, 2.2); squeak(m, s, m.pos); };
   switch (r.act) {
     case 'yes': doAct(m, 'nod', 1.4); say(`${n} nods: yes.`, 'yes'); break;
     case 'no': doAct(m, 'shake', 1.5); say(`${n} shakes its head: no.`, 'no'); break;
     case 'shrug': doAct(m, 'shrug', 1.5); say(`${n} tilts its head. It isn't sure.`, 'q'); break;
-    case 'confused': doAct(m, 'shrug', 1.5); say(`${n} looks at you, confused. Try a yes or no question.`, 'q'); break;
+    case 'listen': doAct(m, 'shrug', 1.2); say(`${n} listens, head tilted.`, 'q'); break;
+    case 'shy': doAct(m, 'hide', 1.8); say(`${n} is too shy to answer yet. Keep talking to it.`, 'scared'); break;
     case 'dance': doAct(m, 'dance', 6); showMsg(`${n} dances!`, 2.5); squeak(m, 'happy', m.pos); break;
     case 'refuse': doAct(m, 'refuse', 1.8); say(`${n} shakes its head and turns away. No dancing.`, 'hmph'); break;
     case 'follow': m.stay = false; doAct(m, 'nod', 1); say(`${n} nods and follows you.`, 'yes'); break;
@@ -5757,12 +5814,63 @@ function miniiAnswer(m, text) {
     case 'sad': doAct(m, 'sad', 2.5); say(`${n} looks hurt and turns away.`, 'sad'); break;
   }
 }
+
+// ---- ears: talk to your minii out loud
+// Where the browser can turn speech into words, it hears what you say. Where it can't (the Quest's browser can't),
+// it still hears your voice through the microphone: it listens while you talk and answers how it feels when you stop.
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const ears = { on: true, rec: null, recOK: !!SpeechRec, recLive: false, recT: 0, mic: null, an: null, buf: null, asking: false, talkT: 0, quietT: 0, level: 0, hearing: false, words: false };
+try { if (localStorage.getItem('ripmonke.ears') === '0') ears.on = false; } catch (e) { }
+function setEars(v) { ears.on = v; try { localStorage.setItem('ripmonke.ears', v ? '1' : '0'); } catch (e) { } if (!v) stopEars(); miniiBoard && (miniiBoard.dirty = true); updateMiniiBoxInfo(); }
+function stopEars() { if (ears.rec && ears.recLive) try { ears.rec.stop(); } catch (e) { } ears.recLive = false; ears.hearing = false; }
+function startRec() {
+  if (!ears.recOK || ears.recLive || now < ears.recT) return;
+  try {
+    if (!ears.rec) {
+      const r = new SpeechRec(); r.continuous = true; r.interimResults = false; r.lang = navigator.language || 'en-US';
+      r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { const t = e.results[i][0].transcript.trim(); if (t && minii.pet && earsWanted()) { ears.words = true; ears.hearing = false; miniiAnswer(minii.pet, t); showHeard(t); } } };
+      r.onspeechstart = () => { ears.hearing = true; };
+      r.onspeechend = () => { ears.hearing = false; };
+      r.onend = () => { ears.recLive = false; ears.hearing = false; ears.recT = now + 1; };
+      r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || e.error === 'network') { ears.recOK = false; updateMiniiBoxInfo(); } };
+      ears.rec = r;
+    }
+    ears.rec.start(); ears.recLive = true;
+  } catch (e) { ears.recT = now + 2; }
+}
+async function startMic() {
+  if (ears.asking || ears.an || !AC) return;
+  ears.asking = true;
+  try {
+    const st = voice.mic || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    ears.mic = st; const an = AC.createAnalyser(); an.fftSize = 512; AC.createMediaStreamSource(st).connect(an); ears.an = an; ears.buf = new Uint8Array(an.fftSize);
+  } catch (e) { ears.micFail = true; updateMiniiBoxInfo(); }
+  ears.asking = false;
+}
+function showHeard(t) { const el = $('#mbHeard'); if (el) el.textContent = 'You said: "' + t + '"'; }
+function earsWanted() {
+  const m = minii.pet; if (!m || !ears.on || mode === 'menu') return false;
+  if (mode === 'desk' && !$('#miniiBox').hidden) return true;
+  const dx = m.pos.x - HEAD.x, dz = m.pos.z - HEAD.z, d = Math.hypot(dx, dz); if (d > 3) return false;
+  _mv.set(0, 0, -1).applyQuaternion(HEADQ); return _mv.dot(_mw.set(dx, m.pos.y + .3 - HEAD.y, dz).normalize()) > .5;
+}
+function updateEars(dt) {
+  const want = earsWanted();
+  if (!want) { if (ears.recLive) stopEars(); ears.talkT = 0; return; }
+  if (ears.recOK) { startRec(); return; }
+  // no words: listen for your voice
+  if (!ears.an) { if (!ears.micFail) startMic(); return; }
+  ears.an.getByteTimeDomainData(ears.buf); let s = 0; for (let i = 0; i < ears.buf.length; i++) { const v = (ears.buf[i] - 128) / 128; s += v * v; }
+  const lvl = Math.sqrt(s / ears.buf.length); ears.level = lvl;
+  if (lvl > .045) { ears.talkT += dt; ears.quietT = 0; ears.hearing = ears.talkT > .25; }
+  else { ears.quietT += dt; if (ears.quietT > .9) { if (ears.talkT > .6 && minii.pet && !minii.pet.act) miniiAnswer(minii.pet, '', true); ears.talkT = 0; ears.hearing = false; } }
+}
 // your kills: blood-lovers cheer, the timid ones hide their eyes
 function miniiReact(k) {
   const m = minii.pet; if (!m || m.act || !['heads', 'limbs', 'splats', 'halves', 'spines'].includes(k)) return;
   if (m.pos.distanceTo(HEAD) > 9) return;
-  if (m.def.p.gore > .6) { doAct(m, 'hop', 1); squeak(m, 'happy', m.pos); }
-  else if (m.def.p.brave < .45) { doAct(m, 'hide', 1.6); squeak(m, 'scared', m.pos); }
+  if (m.P.gore > .6) { doAct(m, 'hop', 1); squeak(m, 'happy', m.pos); }
+  else if (m.P.brave < .45) { doAct(m, 'hide', 1.6); squeak(m, 'scared', m.pos); }
 }
 
 // ---- animation: one pose per frame, then whatever it's doing on top
@@ -5774,6 +5882,7 @@ function animMinii(m, dt, moving, speed) {
   else { M.body.position.y = Math.sin(t * 2.2) * .015; restArms(M); }
   // look up at you when it's near
   if (!moving && !m.act) { const dy = HEAD.y - (m.pos.y + .35), dh = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z); M.head.rotation.x = -clamp(Math.atan2(dy, Math.max(dh, .2)), -.2, .8) * .8; M.head.rotation.z = Math.sin(t * .7) * .06; }
+  if (!m.act && m === minii.pet && ears.hearing) { M.head.rotation.z = .38; M.head.rotation.x -= .15; M.body.rotation.x = -.08; }
   if (!m.act) return;
   m.actT += dt;
   const k = Math.sin(u * Math.PI);
@@ -5796,14 +5905,14 @@ function animMinii(m, dt, moving, speed) {
       break;
     }
   }
-  if (m.actT >= m.actDur) { m.act = null; if (m.stay === false && m.def.p.grumpy > .8 && Math.random() < .2) squeak(m, 'hmph', m.pos); }
+  if (m.actT >= m.actDur) { m.act = null; if (m.stay === false && m.P.grumpy > .8 && Math.random() < .2) squeak(m, 'hmph', m.pos); }
 }
 function updatePet(dt) {
   const m = minii.pet; if (!m) return;
   const vis = mode !== 'menu'; m.M.g.visible = vis; if (!vis) return;
   m.mood += (.6 - m.mood) * dt * .01;
   // where it wants to be: a little behind you and to the side
-  const f = selfFwd(), tx = HEAD.x + f.x * .85 - f.z * .5, tz = HEAD.z + f.z * .85 + f.x * .5;
+  const bond = mData(m.def.id).bond, off = bond < .12 ? 1.3 : .85, f = selfFwd(), tx = HEAD.x + f.x * off - f.z * .5, tz = HEAD.z + f.z * off + f.x * .5;
   const far = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
   if (zoneKey(m.pos.x) !== zoneKey(HEAD.x) || far > 14 || Math.abs(HEAD.y - m.pos.y) > 6) { if (!m.stay || zoneKey(m.pos.x) !== zoneKey(HEAD.x)) { m.stay = false; placeNear(m, HEAD); squeak(m, 'happy', m.pos); } }
   let moving = false, speed = 0;
@@ -5823,7 +5932,12 @@ function updatePet(dt) {
   if (m.petT <= 0 && !m.act) for (const h of HL) if (h.intact && h.pos.distanceTo(_mw.set(m.pos.x, m.pos.y + .35, m.pos.z)) < .2) { m.petT = 3; m.mood = clamp(m.mood + .1, 0, 1); doAct(m, 'hop', .8); squeak(m, 'happy', m.pos); buzz(h, .3, 40); break; }
   // now and then, on its own
   m.idleT -= dt;
-  if (m.idleT <= 0 && !m.act && !moving) { m.idleT = R(6, 12); const P = m.def.p; if (Math.random() < P.playful * .5) { doAct(m, Math.random() < .5 ? 'spin' : 'hop', 1.2); squeak(m, 'happy', m.pos); } else if (Math.random() < .5) squeak(m, P.sleepy > .8 ? 'sad' : 'q', m.pos); }
+  // missed you: once it knows you, it waves when you come back
+  const dHead = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
+  if (m.stay && dHead > 6) m.greetT += dt; else if (dHead > 6) m.greetT += dt * .3;
+  if (m.greetT > 5 && dHead < 2.2 && !m.act) { m.greetT = 0; if (bond >= .3) { doAct(m, 'wave', 1.8); squeak(m, 'happy', m.pos); } }
+  if (m.idleT <= 0 && !m.act && !moving && bond >= .55 && m.P.dance > .45 && Math.random() < .25) { m.idleT = R(10, 20); doAct(m, 'dance', 4); squeak(m, 'happy', m.pos); }
+  if (m.idleT <= 0 && !m.act && !moving) { m.idleT = R(6, 12); const P = m.P; if (Math.random() < P.playful * .5) { doAct(m, Math.random() < .5 ? 'spin' : 'hop', 1.2); squeak(m, 'happy', m.pos); } else if (Math.random() < .5) squeak(m, P.sleepy > .8 ? 'sad' : 'q', m.pos); }
   animMinii(m, dt, moving, speed);
 }
 
@@ -5842,16 +5956,17 @@ function nextDomeMinii() {
   if (!left.length) { domeSign && domeSign.redraw(); return; }
   const m = makeMiniiState(left[Math.floor(Math.random() * left.length)]);
   m.state = 'cower'; m.nearT = 0; m.touchT = 0; m.whimperT = 2; m.pos.copy(DOME.c); minii.dome = m;
-  domeSign && domeSign.redraw();
+  domeSign && domeSign.redraw(); adoptPanel && (adoptPanel.dirty = true);
 }
 function claimDome() {
   const m = minii.dome; if (!m) return;
   miniiSave.owned.push(m.def.id); saveMiniis();
   minii.domeT = 1.4; m.state = 'free';
   squeak(m, 'happy', m.pos); setTimeout(() => squeak(m, 'happy', m.pos), 350);
-  showMsg(`${m.def.name} is yours! ${m.def.about} Ask it yes or no questions: ${mode === 'vr' ? 'look at it up close' : 'press N'}.`, 6);
+  showMsg(`${m.def.name} is yours! ${m.def.about} Talk to it: ${mode === 'vr' ? 'look at it up close and speak' : 'press N'}. The more you talk, the more it grows.`, 6);
+  adoptPanel.dirty = true;
 }
-const _dray = new THREE.Ray(), _dhit = new V3();
+const _dray = new THREE.Ray(), _dhit = new V3(), _ddTmp = new V3();
 function deskDomeReach(target) {   // desktop: look at the glass and hold left click to put your hand on it
   if (!minii.dome || minii.domeT > 0) return false;
   _dray.origin.copy(HEAD); _dray.direction.set(0, 0, -1).applyQuaternion(HEADQ);
@@ -5881,7 +5996,7 @@ function updateDome(dt) {
     const dir = _mw.set(hand.pos.x - DOME.c.x, 0, hand.pos.z - DOME.c.z).normalize();
     goal = DOME.c.clone().addScaledVector(dir, DOME.r - .38); faceYaw = Math.atan2(dir.x, dir.z);
     const dist = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
-    const sp = .22 + m.def.p.friendly * .12;
+    const sp = .22 + m.P.friendly * .12;
     if (dist > .03) { m.pos.x += (goal.x - m.pos.x) / dist * Math.min(dist, sp * dt); m.pos.z += (goal.z - m.pos.z) / dist * Math.min(dist, sp * dt); }
     if (m.state === 'cower') { m.state = 'approach'; squeak(m, 'q', m.pos); }
     m.yaw = faceYaw; animMinii(m, dt, dist > .05, .3);
@@ -5889,7 +6004,7 @@ function updateDome(dt) {
       const a = m.M.arms[1]; const tgt = DOME.c.clone().addScaledVector(dir, DOME.r - .02); tgt.y = clamp(hand.pos.y, DOME.c.y + .2, DOME.c.y + .5);
       pointArm(m.M, a, tgt); m.M.head.rotation.x = -.5;
       if (m.touchT === 0) { squeak(m, 'yes', m.pos); buzz(hand, .25, 60); }
-      m.touchT += dt; if (m.touchT > 1.8) { buzz(hand, .8, 120); claimDome(); }
+      m.touchT += dt; m.purrT = (m.purrT || 0) - dt; if (m.touchT > 1 && m.purrT <= 0) { m.purrT = R(1.6, 2.6); squeak(m, 'happy', m.pos); buzz(hand, .2, 40); }
     } else m.touchT = 0;
   } else {
     // backed against the far side of the glass, shaking
@@ -5906,13 +6021,20 @@ function updateDome(dt) {
   m.pos.y = DOME.c.y;
   let dy = m.yaw - m.M.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.M.g.rotation.y += dy * Math.min(1, dt * 6);
 }
+const adoptPanel = makePanel(640, 200, .62, (g, W, H, btn) => {
+  g.fillStyle = '#100e12'; g.fillRect(0, 0, W, H); g.strokeStyle = '#7ad8ff'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
+  const m = minii.dome;
+  if (m && minii.domeT <= 0) btn(24, 24, W - 48, H - 48, 'ADOPT ' + m.def.name, claimDome, { hot: true, font: 60 });
+  else { g.fillStyle = '#7ad8ff'; g.font = '800 44px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(minii.domeT > 0 ? 'WELCOME HOME!' : MINIIS.every(d => miniiSave.owned.includes(d.id)) ? 'ALL ADOPTED' : 'THE NEXT ONE IS COMING…', W / 2, H / 2); }
+});
+adoptPanel.near = 3.2; adoptPanel.mesh.position.set(DOME.c.x, .4, DOME.c.z - .97); adoptPanel.mesh.rotation.set(0, Math.PI, 0); adoptPanel.mesh.rotateX(0);
 let domeSign = null;
 function buildMiniiSign() {
   domeSign = sign(512, 300, 1.5, new V3(-14.8, 2.35, 9.2), Math.PI, (g, w, h) => {
     g.fillStyle = '#100e12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7ad8ff'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = '#7ad8ff'; g.font = '800 62px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('MINII', w / 2, 80);
     g.fillStyle = '#efe6d2'; g.font = '600 28px Rubik, sans-serif';
-    if (minii.dome || minii.domeT > 0) { g.fillText('A baby monke. It\'s scared.', w / 2, 140); g.fillText('Hold your hand against the glass', w / 2, 180); g.fillText('and wait for it to come to you.', w / 2, 216); g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 21px Rubik, sans-serif'; g.fillText('Desktop: look at the glass, hold left click', w / 2, 244); }
+    if (minii.dome || minii.domeT > 0) { g.fillText('A baby monke. It\'s scared.', w / 2, 140); g.fillText('Press ADOPT to take it home.', w / 2, 182); g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 21px Rubik, sans-serif'; g.fillText('Or hold your hand to the glass to say hi.', w / 2, 222); }
     else { g.fillText('Every minii has a home.', w / 2, 150); g.fillText(`You have all ${MINIIS.length}!`, w / 2, 195); }
     g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 22px Rubik, sans-serif'; g.fillText(`${miniiSave.owned.length} of ${MINIIS.length} adopted`, w / 2, 270);
   });
@@ -5929,6 +6051,8 @@ function drawMiniiBoard(g, W, H, btn) {
   const col = '#' + m.def.col.toString(16).padStart(6, '0'); g.strokeStyle = col; g.lineWidth = 6; g.stroke();
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = col; g.font = '800 44px Rubik, sans-serif'; g.fillText('ASK ' + m.def.name, 24, 46);
   if (miniiSave.owned.length > 1) btn(W - 196, 14, 180, 60, 'SWAP', swapPet);
+  btn(W - 410, 14, 200, 60, ears.on ? 'EARS: ON' : 'EARS: OFF', () => setEars(!ears.on), { hot: ears.on, font: 28 });
+  if (ears.hearing) { g.fillStyle = '#5dff9a'; g.font = '700 26px Rubik, sans-serif'; g.textAlign = 'left'; g.fillText('listening…', 330, 46); }
   if (mb.page === 'ask') {
     MINII_ASKS.forEach((q, i) => btn(16 + (i % 2) * 500, 92 + Math.floor(i / 2) * 78, 488, 66, q, () => miniiAnswer(m, q), { font: 30 }));
     btn(16, 92 + 5 * 78, 992, 66, 'TYPE YOUR OWN QUESTION', () => { mb.page = 'type'; mb.typed = ''; }, { hot: true, font: 30 });
@@ -5942,7 +6066,7 @@ function drawMiniiBoard(g, W, H, btn) {
     btn(268, 406, 240, 66, 'DELETE', () => { mb.typed = mb.typed.slice(0, -1); });
     btn(520, 406, 488, 66, 'ASK', () => { if (mb.typed.trim()) { miniiAnswer(m, mb.typed + (/\?$/.test(mb.typed.trim()) ? '' : '?')); mb.typed = ''; } }, { hot: true });
   }
-  g.textAlign = 'left'; g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 20px Rubik, sans-serif'; g.fillText(m.def.about, 24, H - 24);
+  g.textAlign = 'left'; g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 20px Rubik, sans-serif'; const S = miniiSummary(m); g.fillText(`${S.bond.toUpperCase()} · ${S.talks} talks · loves ${S.loves}${S.grew ? ' · grown ' + S.grew : ''}`, 24, H - 24);
 }
 const miniiBoard = makePanel(1024, 600, .62, drawMiniiBoard);
 miniiBoard.mesh.visible = false; miniiBoard.near = 3;
@@ -5964,11 +6088,20 @@ function openMiniiBox() {
   if (!minii.pet) { showMsg('You don\'t have a minii yet. There\'s one in the glass dome in the SHOP.', 3.5); return; }
   if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { }
   $('#mbName').textContent = 'Ask ' + minii.pet.def.name; $('#mbAbout').textContent = minii.pet.def.about;
-  $('#mbSwap').hidden = miniiSave.owned.length < 2;
+  $('#mbSwap').hidden = miniiSave.owned.length < 2; updateMiniiBoxInfo();
   const q = $('#mbQuick'); q.innerHTML = '';
   for (const t of MINII_ASKS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => miniiAnswer(minii.pet, t)); q.append(b); }
   $('#miniiBox').hidden = false; $('#mbIn').value = ''; $('#mbIn').focus();
 }
+function updateMiniiBoxInfo() {
+  const m = minii.pet, el = $('#mbInfo'); if (!m || !el) return;
+  const S = miniiSummary(m);
+  el.textContent = `Bond: ${S.bond} (${S.talks} talks). Loves ${S.loves}, not keen on ${S.hates}.${S.grew ? ' Talking with you has made it ' + S.grew + '.' : ''}`;
+  $('#mbBond').style.width = Math.round(S.bondV * 100) + '%';
+  $('#mbEars').textContent = ears.on ? '🎤 Talking out loud: on' : '🎤 Talking out loud: off';
+  $('#mbEarsNote').textContent = !ears.on ? 'Turn it on to talk to it with your voice.' : ears.recOK ? 'Just speak: it hears your words while this box is open or you face it.' : ears.micFail ? "The microphone isn't available, so type instead." : "This browser can't turn speech into words, so it hears your voice and answers how it feels.";
+}
+$('#mbEars').addEventListener('click', () => setEars(!ears.on));
 function closeMiniiBox() { $('#miniiBox').hidden = true; $('#mbIn').blur(); if (mode === 'desk') lockMouse(); }
 $('#mbForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#mbIn').value.trim(); if (v && minii.pet) miniiAnswer(minii.pet, v); $('#mbIn').value = ''; });
 $('#mbClose').addEventListener('click', closeMiniiBox);
@@ -5994,7 +6127,7 @@ function updateRemotePet(rp, dt) {
 }
 nextDomeMinii();
 if (miniiSave.active && miniiSave.owned.includes(miniiSave.active)) setActivePet(miniiSave.active);
-function updateMiniis(dt) { updateDome(dt); updatePet(dt); updateMiniiBoard(); }
+function updateMiniis(dt) { updateDome(dt); updatePet(dt); updateMiniiBoard(); updateEars(dt); if (ears.hearing !== ears.wasHearing) { ears.wasHearing = ears.hearing; miniiBoard.dirty = true; } }
 
 
 // ---------- the map menu: Y (left controller) in VR, L on desktop ----------
