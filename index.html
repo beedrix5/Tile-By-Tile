@@ -116,7 +116,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend them in the lobby's SHOP, down the corridor on the left: grab an item to buy it, wear it, or take it off. The statue at the back shows your look.</li>
           <li>The computer in the start room: poke its screen to change your fur colour, set the name other players see over your head, or join a room with a code.</li>
           <li>Maps: there are 9, plus Be the Monster: the jungle, caves, mall, butcher's meat plant, hospital, snowy forest, carnival, city rooftops and desert canyon. Open the map menu and pick one. Each map has a portal back to the lobby. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
-          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Press ADOPT on the stand to take it home (hold your hand to the glass first, if you like: it comes over to say hi). Grab it to hold it, and let go by your shoulder to put it there; throw it and it lands fine. On desktop, look at it and hold left click to pick it up, and press B to put it on your shoulder or back down. Ask it yes or no questions out loud or on its board (desktop: N): it guesses, nodding or shaking its head. Ask it to dance and it might. When it meets another player's minii, they chatter, wave and dance together. The more you talk to it, the more it trusts you.</li>
+          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Press ADOPT on the stand to take it home (hold your hand to the glass first, if you like: it comes over to say hi). Grab it to hold it, and let go by your shoulder to put it there; throw it and it lands fine. On desktop, look at it and hold left click to pick it up, and press B to put it on your shoulder or back down. Ask it yes or no questions out loud or on its board (desktop: N): it guesses, nodding or shaking its head. Ask it to dance and it might. When it meets another player's minii, they chatter, wave and dance together. The more you talk to it, the more it trusts you. Change its colour and dress it up (hats, glasses, scarves, wings and more) at the computer in the start room: the MINII tab.</li>
           <li>Section B: go through the door under the catwalk in the main hall. Step into the red corridors and the cage opens: run through all four to the green EXIT before the monsters catch you. Each escape pays 75 coins, and your best time goes on the board. Stairs in the checkpoint room go down to the basement.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
@@ -3777,7 +3777,7 @@ function readPresence(rp, p) {
   const hat = typeof p.ht === 'string' && itemById(p.ht) && itemById(p.ht).kind === 'hat' ? p.ht : '';
   dressRemote(rp, hat, okHex(p.fc) ? p.fc : -1, okHex(p.gc) ? p.gc : 0x3b3330);
   setTag(rp, typeof p.nm === 'string' ? cleanName(p.nm) : '');
-  rp.miId = typeof p.mi === 'string' && miniiById(p.mi) ? p.mi : ''; rp.miAct = typeof p.ma === 'string' ? p.ma : ''; rp.miPlace = Number.isInteger(p.mp) && p.mp >= 0 && p.mp <= 4 ? p.mp : 0;
+  rp.miId = typeof p.mi === 'string' && miniiById(p.mi) ? p.mi : ''; rp.miAct = typeof p.ma === 'string' ? p.ma : ''; rp.miCol = Number.isInteger(p.mc) && p.mc >= 0 && p.mc <= 0xffffff ? p.mc : -1; rp.miEq = {}; if (typeof p.mk === 'string') p.mk.split(',').slice(0, 4).forEach((id, i) => { if (mcosById(id) && mcosById(id).slot === MSLOTS[i]) rp.miEq[MSLOTS[i]] = id; }); rp.miPlace = Number.isInteger(p.mp) && p.mp >= 0 && p.mp <= 4 ? p.mp : 0;
   for (const [k, side] of [['l', 'left'], ['r', 'right']]) {
     const h = rp.hands[side], a = p[k];
     h.on = ok(a);
@@ -3831,7 +3831,7 @@ function sendPresence(dt) {
   const hp = h => h.intact && (mode !== 'vr' || h.gripObj) ? [r3(h.pos.x), r3(h.pos.y), r3(h.pos.z), r3(h.quat.x), r3(h.quat.y), r3(h.quat.z), r3(h.quat.w), r3(h.curl), r3(h.gore)] : 0;
   net.room.presence({
     h: [r3(HEAD.x), r3(HEAD.y), r3(HEAD.z), r3(HEADQ.x), r3(HEADQ.y), r3(HEADQ.z), r3(HEADQ.w)],
-    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName, mi: minii.pet ? minii.pet.def.id : '', ma: minii.pet && minii.pet.act && minii.pet.act !== 'hide' ? minii.pet.act : '', mp: !minii.pet ? 0 : minii.pet.mode === 'shoulder' ? (minii.pet.side < 0 ? 1 : 2) : minii.pet.mode === 'held' ? (minii.pet.hold === hands.left ? 3 : 4) : 0,
+    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName, mi: minii.pet ? minii.pet.def.id : '', ma: minii.pet && minii.pet.act && minii.pet.act !== 'hide' ? minii.pet.act : '', mc: minii.pet ? miniiCol(minii.pet.def.id) : -1, mk: minii.pet ? MSLOTS.map(s => miniiEq(minii.pet.def.id)[s] || '').join(',') : '', mp: !minii.pet ? 0 : minii.pet.mode === 'shoulder' ? (minii.pet.side < 0 ? 1 : 2) : minii.pet.mode === 'held' ? (minii.pet.hold === hands.left ? 3 : 4) : 0,
   }).catch(() => { });
 }
 function netEmit(topic, data) { if (net.room && net.room.connected()) net.room.emit(topic, data).catch(() => { }); }
@@ -5551,6 +5551,46 @@ function placeTag(rp) { if (rp.tag) rp.tag.position.copy(rp.H).add(new V3(0, .42
 // ---------- the computer in the start room: your colour, your name and your room ----------
 const term = { tab: 'color', typed: '', msg: '' };
 const rgb9 = () => { const c = furHex(); return [(c >> 16) & 255, (c >> 8) & 255, c & 255].map(v => Math.round(v / 255 * 9)); };
+// the MINII tab: your minii's colour, and things for it to wear
+function drawMiniiTab(g, W, H, btn, text) {
+  const m = minii.pet;
+  if (!m) { ['You don\'t have a minii yet.', 'There\'s one waiting in the glass dome', 'in the SHOP, down the corridor on the left.'].forEach((l, i) => text(l, 26, 160 + i * 52, 32)); return; }
+  const id = m.def.id, eq = miniiEq(id), col = miniiCol(id);
+  text(m.def.name, 26, 120, 40, '#' + col.toString(16).padStart(6, '0'), 800);
+  text(`${shop.coins} coins`, 780, 120, 28, '#ffd84a', 800);
+  const sub = term.msub || 'color';
+  [['color', 'COLOUR'], ['hat', 'HATS'], ['face', 'FACE'], ['neck', 'NECK'], ['back', 'BACK']].forEach(([k, l], i) => btn(26 + i * 196, 152, 184, 56, l, () => { term.msub = k; term.msg = ''; }, { hot: sub === k, font: 26 }));
+  if (sub === 'color') {
+    const c = [(col >> 16) & 255, (col >> 8) & 255, col & 255].map(v => Math.round(v / 255 * 9));
+    const set = (r, gg, b) => { const v = x => Math.round(clamp(x, 0, 9) / 9 * 255); mData(id).col = v(r) << 16 | v(gg) << 8 | v(b); saveMiniis(); restyleMyPet(); };
+    [['R', '#ff5a4a'], ['G', '#5dff7a'], ['B', '#5a9aff']].forEach(([l, cc], k) => {
+      const y = 228 + k * 76;
+      text(l, 30, y + 28, 30, cc, 800);
+      btn(70, y, 62, 58, '−', () => { c[k] = Math.max(0, c[k] - 1); set(...c); }, { font: 40 });
+      for (let i = 0; i < 10; i++) btn(144 + i * 52, y + 3, 46, 52, '', () => { c[k] = i; set(...c); }, { color: i <= c[k] ? cc : 'rgba(239,230,210,.14)', sel: i === c[k] });
+      btn(672, y, 62, 58, '+', () => { c[k] = Math.min(9, c[k] + 1); set(...c); }, { font: 40 });
+    });
+    SWATCHES.concat(MINIIS.map(d => d.col)).slice(0, 20).forEach((sw, i) => btn(26 + (i % 10) * 72, 466 + Math.floor(i / 10) * 60, 64, 52, '', () => { mData(id).col = sw; saveMiniis(); restyleMyPet(); }, { color: '#' + sw.toString(16).padStart(6, '0'), sel: sw === col }));
+    btn(760, 228, 236, 58, 'ITS OWN', () => { delete mData(id).col; saveMiniis(); restyleMyPet(); });
+    btn(760, 304, 236, 58, 'RANDOM', () => set(R(0, 9.99) | 0, R(0, 9.99) | 0, R(0, 9.99) | 0));
+    text(term.msg || 'Colours are free. ITS OWN puts back the colour it was born with.', 26, 604, 22, term.msg ? '#ffd84a' : 'rgba(239,230,210,.75)');
+    return;
+  }
+  // a slot: tap to buy, tap again to wear or take off
+  const list = MCOS.filter(c => c.slot === sub);
+  list.forEach((c, i) => {
+    const own = miniiSave.cosOwned.includes(c.id), on = eq[sub] === c.id;
+    const label = `${c.name.toUpperCase()}  ${on ? '· WEARING' : own ? '· WEAR' : '· ' + c.price + 'c'}`;
+    btn(26 + (i % 2) * 490, 226 + Math.floor(i / 2) * 70, 478, 60, label, () => {
+      if (on) { delete eq[sub]; term.msg = `${m.def.name} took off the ${c.name}.`; }
+      else if (own) { eq[sub] = c.id; term.msg = `${m.def.name} is wearing the ${c.name}.`; squeak(m, 'happy', m.pos); }
+      else if (shop.coins >= c.price) { shop.coins -= c.price; saveShop(); coinSign && coinSign.redraw(); miniiSave.cosOwned.push(c.id); eq[sub] = c.id; term.msg = `Bought the ${c.name} for ${c.price} coins. ${m.def.name} loves it!`; squeak(m, 'happy', m.pos); doAct(m, 'hop', 1.2); }
+      else { term.msg = `The ${c.name} costs ${c.price} coins. You have ${shop.coins}.`; return; }
+      saveMiniis(); restyleMyPet();
+    }, { hot: on, font: 24, color: on ? '#5dff9a' : own ? '#efe6d2' : '#d8c890' });
+  });
+  text(term.msg || 'Tap to buy. Bought things are yours for every minii: tap again to put on or take off.', 26, 604, 22, term.msg ? '#ffd84a' : 'rgba(239,230,210,.75)');
+}
 function setColor9(r, g, b) {
   const v = x => Math.round(clamp(x, 0, 9) / 9 * 255);
   const had = shop.fur && itemById(shop.fur);
@@ -5569,7 +5609,7 @@ function drawTerm(g, W, H, btn) {
   g.strokeStyle = '#2fd07a'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
   g.textBaseline = 'middle'; g.textAlign = 'left';
   g.fillStyle = '#5dff9a'; g.font = '800 40px Rubik, sans-serif'; g.fillText('COMPUTER', 26, 48);
-  [['color', 'COLOR'], ['name', 'NAME'], ['room', 'ROOM']].forEach(([k, l], i) => btn(394 + i * 208, 16, 196, 64, l, () => { term.tab = k; term.typed = ''; term.msg = ''; }, { hot: term.tab === k }));
+  [['color', 'COLOR'], ['name', 'NAME'], ['room', 'ROOM'], ['minii', 'MINII']].forEach(([k, l], i) => btn(296 + i * 182, 16, 170, 64, l, () => { term.tab = k; term.typed = ''; term.msg = ''; }, { hot: term.tab === k }));
   const text = (s, x, y, size = 28, col = '#efe6d2', weight = 600) => { g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = col; g.font = `${weight} ${size}px Rubik, sans-serif`; g.fillText(s, x, y); };
   if (term.tab === 'color') {
     const c = rgb9();
@@ -5600,6 +5640,8 @@ function drawTerm(g, W, H, btn) {
     btn(352, 444, 316, 66, 'CLEAR', () => { term.typed = ''; });
     btn(680, 444, 320, 66, 'SET NAME', () => { if (setMyName(term.typed)) { term.msg = 'Your name is now ' + myName + '.'; term.typed = ''; } else term.msg = 'Type a name first (letters and numbers, up to 12).'; }, { hot: true });
     text(term.msg || 'Other players see your name over your head.', 26, 560, 26, term.msg ? '#ffd84a' : 'rgba(239,230,210,.75)');
+  } else if (term.tab === 'minii') {
+    drawMiniiTab(g, W, H, btn, text);
   } else {
     const r = net.room;
     if (!r || !r.name) {
@@ -5654,8 +5696,103 @@ function makeMiniiMesh(col) {
   for (const s of [1, -1]) { const a = new THREE.Group(); a.add(new THREE.Mesh(G.arm, furM), new THREE.Mesh(G.hand, skinM)); a.position.set(.27 * s, .47, 0); a.scale.setScalar(.85); a.userData.s = s; body.add(a); arms.push(a); }
   const sh = new THREE.Mesh(G.shadow, shadowM); sh.position.y = .012; sh.scale.setScalar(.75); g.add(sh);
   g.scale.setScalar(.36); scene.add(g);
-  return { g, body, head, arms };
+  return { g, body, head, arms, furM, cos: [] };
 }
+// ---- minii cosmetics: bought at the computer's MINII tab, worn per minii
+const MCOS = [
+  { id: 'm_bow', slot: 'hat', name: 'Bow', price: 40 },
+  { id: 'm_beanie', slot: 'hat', name: 'Beanie', price: 60 },
+  { id: 'm_flower', slot: 'hat', name: 'Flower', price: 50 },
+  { id: 'm_propeller', slot: 'hat', name: 'Propeller Cap', price: 120 },
+  { id: 'm_bunny', slot: 'hat', name: 'Bunny Ears', price: 90 },
+  { id: 'm_horns', slot: 'hat', name: 'Devil Horns', price: 110 },
+  { id: 'm_party', slot: 'hat', name: 'Party Hat', price: 50 },
+  { id: 'm_tophat', slot: 'hat', name: 'Top Hat', price: 100 },
+  { id: 'm_crown', slot: 'hat', name: 'Crown', price: 300 },
+  { id: 'm_halo', slot: 'hat', name: 'Halo', price: 220 },
+  { id: 'm_shades', slot: 'face', name: 'Shades', price: 80 },
+  { id: 'm_glasses', slot: 'face', name: 'Round Glasses', price: 60 },
+  { id: 'm_mask', slot: 'face', name: 'Bandit Mask', price: 70 },
+  { id: 'm_pacifier', slot: 'face', name: 'Pacifier', price: 40 },
+  { id: 'm_blood', slot: 'face', name: 'Blood Smear', price: 90 },
+  { id: 'm_bowtie', slot: 'neck', name: 'Bow Tie', price: 50 },
+  { id: 'm_scarf', slot: 'neck', name: 'Scarf', price: 70 },
+  { id: 'm_bell', slot: 'neck', name: 'Bell Collar', price: 60 },
+  { id: 'm_bib', slot: 'neck', name: 'Bloody Bib', price: 80 },
+  { id: 'm_backpack', slot: 'back', name: 'Backpack', price: 90 },
+  { id: 'm_cape', slot: 'back', name: 'Cape', price: 120 },
+  { id: 'm_batwings', slot: 'back', name: 'Bat Wings', price: 200 },
+  { id: 'm_angel', slot: 'back', name: 'Angel Wings', price: 250 },
+];
+const MSLOTS = ['hat', 'face', 'neck', 'back'];
+const mcosById = id => MCOS.find(c => c.id === id);
+function makeMiniiCos(id) {
+  const g = new THREE.Group(), add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o; };
+  const sph = new THREE.SphereGeometry(1, 12, 8), box = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 10);
+  const black = mat(0x141214), white = mat(0xf0ece4), red = mat(0xb01820), gold = new THREE.MeshPhongMaterial({ color: 0xe0b030, shininess: 90, specular: 0xffe0a0 });
+  switch (id) {
+    // on the head (top of the head is about y = .19, the face toward +z)
+    case 'm_bow': { const pk = mat(0xff5aa8); for (const s of [-1, 1]) { const c = add(cone, pk, .1 + s * .055, .19, .02, .045, .09, .03); c.rotation.z = s * Math.PI / 2; } add(sph, pk, .1, .19, .02, .025, .025, .025); g.rotation.z = -.35; break; }
+    case 'm_beanie': { const c = mat(0x2a6ad0); const h = add(new THREE.SphereGeometry(.2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, .06, -.02); h.scale.y = .9; add(new THREE.TorusGeometry(.19, .03, 6, 20), mat(0xf0e040), 0, .07, -.02).rotation.x = Math.PI / 2; add(sph, mat(0xf0e040), 0, .26, -.02, .045, .045, .045); break; }
+    case 'm_flower': { const pe = mat(0xffffff), mid = mat(0xf0c020); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(sph, pe, .12 + Math.cos(a) * .035, .17 + Math.sin(a) * .035, .07, .026, .026, .012); } add(sph, mid, .12, .17, .075, .022, .022, .014); break; }
+    case 'm_propeller': {
+      const cap = add(new THREE.SphereGeometry(.19, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xd02020), 0, .07, -.02); cap.scale.y = .8;
+      add(new THREE.CylinderGeometry(.008, .008, .07, 6), black, 0, .25, -.02);
+      const p = new THREE.Group(); p.position.set(0, .29, -.02); g.add(p);
+      for (const [c, r] of [[0x2a6ad0, 0], [0xf0e040, Math.PI / 2]]) { const b = new THREE.Mesh(box, mat(c)); b.scale.set(.2, .008, .04); b.rotation.y = r; p.add(b); }
+      g.userData.spin = p; break;
+    }
+    case 'm_bunny': { for (const s of [-1, 1]) { const e = add(sph, white, s * .07, .31, -.03, .035, .12, .02); e.rotation.z = -s * .2; const inner = add(sph, mat(0xf0a0b8), s * .07, .31, -.015, .022, .09, .012); inner.rotation.z = -s * .2; } break; }
+    case 'm_horns': { for (const s of [-1, 1]) { const c = add(cone, red, s * .085, .22, .04, .03, .09, .03); c.rotation.z = -s * .35; } break; }
+    case 'm_party': case 'm_tophat': case 'm_crown': case 'm_halo': return { g: makeHat(id.slice(2)), on: 'head' };
+    // on the face: eyes at y .033, z .18; mouth at y -.075, z .2
+    case 'm_shades': { for (const s of [-1, 1]) add(box, black, s * .062, .035, .2, .085, .05, .012); add(box, black, 0, .045, .2, .06, .01, .01); for (const s of [-1, 1]) add(box, black, s * .12, .04, .12, .008, .01, .16); return { g, on: 'head' }; }
+    case 'm_glasses': { for (const s of [-1, 1]) add(new THREE.TorusGeometry(.04, .006, 6, 18), black, s * .062, .034, .2); add(box, black, 0, .04, .2, .04, .006, .006); return { g, on: 'head' }; }
+    case 'm_mask': { add(box, black, 0, .036, .19, .33, .065, .03); for (const s of [-1, 1]) { const t = add(box, black, -.05 + s * .02, .04, -.03, .02, .015, .09); t.position.x = .14 * s; t.position.z = .06; } return { g, on: 'head' }; }
+    case 'm_pacifier': { add(new THREE.CylinderGeometry(.04, .04, .012, 14), mat(0x7ad8ff), 0, -.085, .225).rotation.x = Math.PI / 2; add(new THREE.TorusGeometry(.024, .007, 6, 14), mat(0xff5aa8), 0, -.085, .24); return { g, on: 'head' }; }
+    case 'm_blood': { const bl = mat(0x6a0510); add(sph, bl, .05, -.09, .2, .05, .02, .02); add(sph, bl, -.04, -.11, .19, .03, .03, .015); add(box, bl, .03, -.14, .19, .012, .05, .01); add(sph, bl, -.09, .0, .17, .025, .02, .02); return { g, on: 'head' }; }
+    // on the body (in the minii's own units: neck at y .56, back toward -z)
+    case 'm_bowtie': { for (const s of [-1, 1]) { const c = add(cone, red, s * .06, .5, .21, .05, .09, .035); c.rotation.z = s * Math.PI / 2; } add(sph, red, 0, .5, .215, .026, .026, .026); return { g, on: 'body' }; }
+    case 'm_scarf': { const sc = mat(0xd03a2a); add(new THREE.TorusGeometry(.15, .045, 8, 18), sc, 0, .56, 0).rotation.x = Math.PI / 2; const t = add(box, sc, .08, .42, .13, .07, .22, .03); t.rotation.z = .2; add(box, mat(0xf0e0c0), .095, .33, .135, .07, .02, .032).rotation.z = .2; return { g, on: 'body' }; }
+    case 'm_bell': { add(new THREE.TorusGeometry(.14, .02, 6, 18), mat(0x2a6ad0), 0, .56, 0).rotation.x = Math.PI / 2; add(sph, gold, 0, .49, .2, .045, .045, .045); return { g, on: 'body' }; }
+    case 'm_bib': { add(new THREE.CylinderGeometry(.15, .15, .02, 16, 1, false, -Math.PI / 2, Math.PI), white, 0, .5, .19).rotation.x = Math.PI / 2 - .35; add(sph, mat(0x6a0510), .03, .42, .26, .045, .035, .012); add(sph, mat(0x6a0510), -.05, .47, .245, .028, .022, .012); return { g, on: 'body' }; }
+    case 'm_backpack': { const bp = mat(0xd07020); add(box, bp, 0, .36, -.24, .26, .28, .12); add(box, mat(0x8a4a10), 0, .3, -.31, .2, .1, .03); for (const s of [-1, 1]) add(box, black, s * .1, .4, -.02, .03, .3, .04); return { g, on: 'body' }; }
+    case 'm_cape': { const c = add(new THREE.PlaneGeometry(.46, .5), new THREE.MeshLambertMaterial({ color: 0x8a0c14, side: THREE.DoubleSide }), 0, .32, -.23); c.rotation.x = .18; g.userData.cape = c; return { g, on: 'body' }; }
+    case 'm_batwings': case 'm_angel': {
+      const bat = id === 'm_batwings', wm = bat ? new THREE.MeshLambertMaterial({ color: 0x2a0a10, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: 0xf4f0e8, side: THREE.DoubleSide });
+      const wings = [];
+      for (const s of [-1, 1]) {
+        const w = new THREE.Group(); w.position.set(s * .08, .44, -.2); g.add(w); wings.push(w); w.userData.s = s;
+        if (bat) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(.34, .14); sh.lineTo(.3, -.02); sh.lineTo(.22, .02); sh.lineTo(.18, -.08); sh.lineTo(.1, -.02); sh.lineTo(0, -.1); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); m.scale.x = s; w.add(m); }
+        else for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(sph, wm); f.scale.set(.13 - i * .02, .04, .02); f.position.set(s * (.11 + i * .04), .06 - i * .045, 0); f.rotation.z = s * (.5 - i * .15); w.add(f); }
+      }
+      g.userData.wings = wings; g.userData.flap = bat ? 9 : 4; return { g, on: 'body' };
+    }
+  }
+  return { g, on: 'head' };
+}
+// apply a look (colour and worn cosmetics) to a minii's body
+function dressMinii(M, col, eq) {
+  M.furM.color.setHex(col);
+  const key = MSLOTS.map(s => (eq && eq[s]) || '').join(',');
+  if (M.cosKey === key) return; M.cosKey = key;
+  for (const c of M.cos || []) c.g.parent && c.g.parent.remove(c.g);
+  M.cos = [];
+  for (const s of MSLOTS) { const id = eq && eq[s]; if (!id || !mcosById(id)) continue; const c = makeMiniiCos(id); (c.on === 'body' ? M.body : M.head).add(c.g); M.cos.push(c); }
+}
+function animMiniiCos(M, dt, t, moving) {
+  for (const c of M.cos || []) {
+    const u = c.g.userData;
+    if (u.spin) u.spin.rotation.y += dt * (moving ? 30 : 9);
+    if (u.wings) for (const w of u.wings) w.rotation.y = w.userData.s * (Math.sin(t * u.flap) * .5 + .2);
+    if (u.cape) u.cape.rotation.x = .18 + (moving ? .5 : 0) + Math.sin(t * 3) * .05;
+  }
+}
+// the look your own miniis wear
+miniiSave.eq = miniiSave.eq || {}; miniiSave.cosOwned = miniiSave.cosOwned || [];
+const miniiCol = id => { const d = miniiSave.data && miniiSave.data[id]; return d && Number.isInteger(d.col) ? d.col : miniiById(id).col; };
+const miniiEq = id => miniiSave.eq[id] || (miniiSave.eq[id] = {});
+function restyleMyPet() { const m = minii.pet; if (m) dressMinii(m.M, miniiCol(m.def.id), miniiEq(m.def.id)); }
 const MINII_S = .36, _mv = new V3(), _mw = new V3(), _mq = new THREE.Quaternion(), MDOWN = new V3(0, -1, 0);
 function pointArm(M, a, worldT) {   // swing an arm so its hand reaches toward a point in the world
   M.body.updateWorldMatrix(true, false);
@@ -5761,7 +5898,7 @@ function setActivePet(id) {
   if (minii.pet) { scene.remove(minii.pet.M.g); minii.pet = null; }
   const def = miniiById(id); if (!def) return;
   miniiSave.active = id; saveMiniis();
-  const m = makeMiniiState(def); minii.pet = m;
+  const m = makeMiniiState(def); minii.pet = m; dressMinii(m.M, miniiCol(id), miniiEq(id));
   placeNear(m, HEAD); miniiBoard && (miniiBoard.dirty = true);
 }
 function placeNear(m, p) {
@@ -5882,6 +6019,7 @@ function miniiReact(k) {
 // ---- animation: one pose per frame, then whatever it's doing on top
 function animMinii(m, dt, moving, speed) {
   const M = m.M, t = now, u = m.act ? m.actT / m.actDur : 0;
+  animMiniiCos(M, dt, t, moving || m.mode === 'air');
   M.body.position.set(0, 0, 0); M.body.rotation.set(0, 0, 0); M.head.rotation.set(0, 0, 0);
   // hopping along on its knuckles
   if (moving) { const ph = t * (8 + speed * 2); M.body.position.y = Math.abs(Math.sin(ph)) * .22; M.body.rotation.x = .25; for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-.6 + Math.sin(ph + (a.userData.s > 0 ? 0 : Math.PI)) * .9, 0, .15 * a.userData.s)); a.quaternion.slerp(_mq, .4); } }
@@ -6232,6 +6370,7 @@ function updateRemotePet(rp, dt) {
   if (!want) return;
   if (!rp.pet) { rp.pet = makeMiniiState(miniiById(want)); rp.pet.pos.set(rp.H.x, groundAt(rp.H.x, rp.H.z, rp.H.y), rp.H.z); rp.pet.lastAct = ''; }
   const m = rp.pet;
+  dressMinii(m.M, rp.miCol >= 0 ? rp.miCol : m.def.col, rp.miEq);
   if (rp.miAct !== m.lastAct) { m.lastAct = rp.miAct; if (MINII_ACTS[rp.miAct]) doAct(m, rp.miAct, MINII_ACTS[rp.miAct]); }
   const f = new V3(0, 0, -1).applyQuaternion(rp.Q); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
   if (rp.miPlace === 1 || rp.miPlace === 2) {
