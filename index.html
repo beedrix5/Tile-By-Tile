@@ -58,6 +58,15 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
 #mapMenu button.map{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 8px 10px;min-height:0;background:#17150c;color:var(--bone);border:2px solid var(--c);box-shadow:none;font-size:17px}
 #mapMenu button.map:hover{background:#2a2614}
 #mapMenu button.map.lock{opacity:.55}
+#miniiBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px}
+#miniiBox .box{width:min(560px,100%);max-height:100%;overflow:auto;background:var(--night);color:var(--bone);border:2px solid #7ad8ff;border-radius:14px;padding:20px;font:16px/1.5 Rubik,sans-serif}
+#miniiBox h2{margin:0 0 2px;font-size:26px;color:#7ad8ff}
+#miniiBox p{margin:0 0 12px;font-size:14px;opacity:.85}
+#mbForm{display:flex;gap:8px;margin-bottom:12px}
+#mbIn{flex:1;min-width:0;font:16px Rubik,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid #7ad8ff;background:#17150c;color:var(--bone)}
+#mbQuick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#mbQuick button{min-height:0;padding:7px 11px;font-size:14px;background:#17150c;color:var(--bone);border:2px solid rgba(122,216,255,.5);box-shadow:none}
+#mbQuick button:hover{background:#22303a}
 #mapMenu button.map canvas{position:static;inset:auto;display:block;width:100%;max-width:112px;height:auto;aspect-ratio:160/140}
 #mapMenu button.map small{font:600 13px Rubik,sans-serif;color:var(--glow)}
 #mapMenu .row{display:flex;margin-top:14px}
@@ -105,6 +114,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend them in the lobby's SHOP, down the corridor on the left: grab an item to buy it, wear it, or take it off. The statue at the back shows your look.</li>
           <li>The computer in the start room: poke its screen to change your fur colour, set the name other players see over your head, or join a room with a code.</li>
           <li>Maps: there are 9, plus Be the Monster: the jungle, caves, mall, butcher's meat plant, hospital, snowy forest, carnival, city rooftops and desert canyon. Open the map menu and pick one. Each map has a portal back to the lobby. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
+          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Hold your hand against the glass (desktop: look at it and hold left click) and wait for it to come to you. Then it follows you around. Ask it yes or no questions, or ask it to dance: in VR, look at it up close; on desktop, press N. There are 8 to find, each with its own colour and personality.</li>
           <li>Section B: go through the door under the catwalk in the main hall. Step into the red corridors and the cage opens: run through all four to the green EXIT before the monsters catch you. Each escape pays 75 coins, and your best time goes on the board. Stairs in the checkpoint room go down to the basement.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
@@ -155,6 +165,15 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
     <p>Pick a map to go there. L or Esc closes this menu.</p>
     <div id="mmGrid"></div>
     <div class="row"><button id="mmClose" type="button" class="vr">Back to the game</button></div>
+  </div>
+</div>
+<div id="miniiBox" hidden role="dialog" aria-modal="true" aria-labelledby="mbName">
+  <div class="box">
+    <h2 id="mbName">Ask your minii</h2>
+    <p id="mbAbout"></p>
+    <form id="mbForm"><input id="mbIn" maxlength="60" autocomplete="off" placeholder="Ask a yes or no question, like: do you like me?" aria-label="Your question"><button type="submit">Ask</button></form>
+    <div id="mbQuick"></div>
+    <div class="row"><button id="mbSwap" type="button" hidden>Swap minii</button><button id="mbClose" type="button" class="vr">Back to the game</button></div>
   </div>
 </div>
 <div id="hud" class="hide"><div id="cross"></div><div id="tip">Click to grab the mouse · Esc to free it</div></div>
@@ -835,7 +854,7 @@ function wrapText(g, text, x, y, maxW, lh) {
 let stats = { limbs: 0, heads: 0, splats: 0, self: 0 };
 try { const s = JSON.parse(localStorage.getItem('ripmonke.stats') || 'null'); if (s) stats = Object.assign(stats, s); } catch (e) { }
 let statSign;
-function bump(k) { stats[k]++; try { localStorage.setItem('ripmonke.stats', JSON.stringify(stats)); } catch (e) { } statSign && statSign.redraw(); if (k !== 'self') { addCoins(k === 'limbs' ? 2 : 5, true); quest(k); } }
+function bump(k) { stats[k]++; try { localStorage.setItem('ripmonke.stats', JSON.stringify(stats)); } catch (e) { } statSign && statSign.redraw(); if (k !== 'self') { addCoins(k === 'limbs' ? 2 : 5, true); quest(k); miniiReact(k); } }
 // ---------- quests: goals that level up, saved on this device ----------
 const QUESTS = [
   { k: 'heads', t: n => `Rip ${n} monkes' heads off`, g: [10, 25, 50, 100] },
@@ -3032,8 +3051,10 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && !$('#netMenu').hidden) { closeNetMenu(); return; }
   if (e.code === 'Tab' && mode === 'desk') { e.preventDefault(); toggleNetMenu(); return; }
   if (e.code === 'Escape' && !$('#mapMenu').hidden) { closeMapOverlay(); return; }
+  if (e.code === 'Escape' && !$('#miniiBox').hidden) { closeMiniiBox(); return; }
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (e.code === 'KeyL' && mode === 'desk' && $('#netMenu').hidden) { e.preventDefault(); toggleMapMenu(); return; }
+  if (e.code === 'KeyN' && mode === 'desk' && $('#netMenu').hidden && $('#mapMenu').hidden) { e.preventDefault(); if ($('#miniiBox').hidden) openMiniiBox(); else closeMiniiBox(); return; }
   keys[e.code] = true;
   if (mode !== 'desk') return;
   if (e.code === 'KeyR') respawn();
@@ -3284,6 +3305,7 @@ function updateHands(dt) {
       }
       if (h.swingT > 0) { const t = 1 - Math.max(0, h.swingT) / .32; local.y += .32 * Math.cos(t * Math.PI) - .05; local.z -= .2 * Math.sin(t * Math.PI); }
       const target = camera.localToWorld(local);
+      if (h === hands.right && h.grip && !(saw.d && saw.d.held === h)) deskDomeReach(target);   // pressing a hand to the minii's dome
       const ripping = h.held && (h.held.type === 'part' || h.held.type === 'remote');
       h.pos.lerp(target, 1 - Math.exp(-(h.punchT > 0 || h.wipeT > 0 || h.swingT > 0 ? 30 : ripping ? .28 : 13) * dt));
       h.quat.copy(HEADQ);
@@ -3690,7 +3712,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updatePanels(dt); updateMapMenu(); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateChase(dt); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updatePanels(dt); updateMapMenu(); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateChase(dt); updateMiniis(dt); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt); else if (zoneKey(HEAD.x) === 'carnival') updateCarnival(dt);
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -3743,6 +3765,7 @@ function readPresence(rp, p) {
   const hat = typeof p.ht === 'string' && itemById(p.ht) && itemById(p.ht).kind === 'hat' ? p.ht : '';
   dressRemote(rp, hat, okHex(p.fc) ? p.fc : -1, okHex(p.gc) ? p.gc : 0x3b3330);
   setTag(rp, typeof p.nm === 'string' ? cleanName(p.nm) : '');
+  rp.miId = typeof p.mi === 'string' && miniiById(p.mi) ? p.mi : ''; rp.miAct = typeof p.ma === 'string' ? p.ma : '';
   for (const [k, side] of [['l', 'left'], ['r', 'right']]) {
     const h = rp.hands[side], a = p[k];
     h.on = ok(a);
@@ -3755,6 +3778,7 @@ function updateRemotes(dt) {
   for (const rp of allRemotes()) {
     rp.root.visible = rp.alive;
     if (rp.alive) updateRemote(rp, k);
+    updateRemotePet(rp, dt);
   }
 }
 const FLIP = new THREE.Quaternion().setFromAxisAngle(YAX, Math.PI);
@@ -3795,7 +3819,7 @@ function sendPresence(dt) {
   const hp = h => h.intact && (mode !== 'vr' || h.gripObj) ? [r3(h.pos.x), r3(h.pos.y), r3(h.pos.z), r3(h.quat.x), r3(h.quat.y), r3(h.quat.z), r3(h.quat.w), r3(h.curl), r3(h.gore)] : 0;
   net.room.presence({
     h: [r3(HEAD.x), r3(HEAD.y), r3(HEAD.z), r3(HEADQ.x), r3(HEADQ.y), r3(HEADQ.z), r3(HEADQ.w)],
-    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName,
+    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName, mi: minii.pet ? minii.pet.def.id : '', ma: minii.pet && minii.pet.act && minii.pet.act !== 'hide' ? minii.pet.act : '',
   }).catch(() => { });
 }
 function netEmit(topic, data) { if (net.room && net.room.connected()) net.room.emit(topic, data).catch(() => { }); }
@@ -3953,7 +3977,7 @@ function drawNetHud() {
       }
       for (const p of ch.left) {
         const rp = net.peers.get(p.peer); if (!rp) continue;
-        scene.remove(rp.root); net.peers.delete(p.peer);
+        scene.remove(rp.root); if (rp.pet) scene.remove(rp.pet.M.g); net.peers.delete(p.peer);
         if (rp.alive && gameOn) showMsg('A monke left.', 2.5);
       }
       drawNetHud();
@@ -4728,7 +4752,7 @@ function buildMallSigns() {
 }
 let built = false;
 function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(-5.6, 2.45, 16.28), 0, drawQuestBoard); }
-const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); buildSecBSigns(); sign(512, 96, 5, carnival.archAt, Math.PI, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd27a'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('★ FUN FAIR ★', w / 2, 68); }); for (const p of portals) drawPortal(p, 0); };
+const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); buildSecBSigns(); buildMiniiSign(); sign(512, 96, 5, carnival.archAt, Math.PI, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd27a'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('★ FUN FAIR ★', w / 2, 68); }); for (const p of portals) drawPortal(p, 0); };
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('80px "Rubik Wet Paint"'), document.fonts.load('600 40px Rubik'), document.fonts.load('800 40px Rubik')]).then(build, build);
 setTimeout(build, 2500);
 
@@ -5589,6 +5613,389 @@ function drawTerm(g, W, H, btn) {
 const termPanel = makePanel(1024, 640, 1.7, drawTerm);
 termPanel.live = true; termPanel.near = 5;
 termPanel.mesh.position.set(7.2, 1.27, 22.6); termPanel.mesh.rotation.set(0, -Math.PI / 2, 0, 'YXZ'); termPanel.mesh.rotateX(-.2);
+
+// ---------- MINIIS: baby monkes. One waits, scared, under a glass dome in the SHOP. Hold your hand to the glass to claim it. ----------
+// A minii never talks: it nods, shakes its head, dances (or won't) and squeaks. Its answers come from a small built-in AI:
+// it works out what you asked about, then decides from its own personality and mood.
+const MINIIS = [
+  { id: 'pip', name: 'PIP', col: 0xf0c020, pitch: 1.25, about: 'Sunny and playful. Loves to dance. A bit scared of the dark.', p: { friendly: .85, brave: .35, playful: .9, dance: .9, hungry: .6, gore: .2, sleepy: .2, grumpy: .1 } },
+  { id: 'mochi', name: 'MOCHI', col: 0xf08ab0, pitch: 1.45, about: 'Shy and sweet. Rarely dances, but loves you to bits.', p: { friendly: .95, brave: .15, playful: .5, dance: .35, hungry: .5, gore: .05, sleepy: .5, grumpy: .05 } },
+  { id: 'grub', name: 'GRUB', col: 0x6a8a2a, pitch: .8, about: 'Grumpy. Says no a lot. Secretly loves blood.', p: { friendly: .4, brave: .75, playful: .25, dance: .15, hungry: .85, gore: .95, sleepy: .4, grumpy: .9 } },
+  { id: 'bolt', name: 'BOLT', col: 0x2a7aff, pitch: 1.65, about: 'Hyper and fearless. Always up for a dance.', p: { friendly: .75, brave: .95, playful: .95, dance: 1, hungry: .4, gore: .6, sleepy: .02, grumpy: .15 } },
+  { id: 'ash', name: 'ASH', col: 0x8a8a90, pitch: .95, about: 'Sleepy and lazy. Dancing is a lot of effort.', p: { friendly: .65, brave: .5, playful: .2, dance: .2, hungry: .7, gore: .3, sleepy: .98, grumpy: .45 } },
+  { id: 'rusty', name: 'RUSTY', col: 0xd0601a, pitch: 1.05, about: 'Brave and always hungry. Likes a good fight.', p: { friendly: .7, brave: .9, playful: .6, dance: .55, hungry: .98, gore: .8, sleepy: .3, grumpy: .35 } },
+  { id: 'ghost', name: 'GHOST', col: 0xe8e4f0, pitch: 1.15, about: 'Calm and spooky. Likes the hospital. Nothing scares it.', p: { friendly: .6, brave: 1, playful: .35, dance: .4, hungry: .2, gore: .7, sleepy: .6, grumpy: .2 } },
+  { id: 'plum', name: 'PLUM', col: 0x8a3ab0, pitch: 1.35, about: 'Sassy and picky. Dances only when it\'s in a good mood.', p: { friendly: .55, brave: .6, playful: .7, dance: .6, hungry: .45, gore: .4, sleepy: .25, grumpy: .6 } },
+];
+const miniiById = id => MINIIS.find(m => m.id === id);
+let miniiSave = { owned: [], active: '' };
+try { const s = JSON.parse(localStorage.getItem('ripmonke.miniis') || 'null'); if (s && Array.isArray(s.owned)) miniiSave = Object.assign(miniiSave, s); } catch (e) { }
+miniiSave.owned = miniiSave.owned.filter(miniiById);
+const saveMiniis = () => { try { localStorage.setItem('ripmonke.miniis', JSON.stringify(miniiSave)); } catch (e) { } };
+
+// ---- the body: a tiny monke with a big baby head
+function makeMiniiMesh(col) {
+  const furM = furLam(col), g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const torso = new THREE.Group(); torso.add(new THREE.Mesh(G.torsoFur, furM), new THREE.Mesh(G.torsoSkin, skinM)); torso.position.y = .3; torso.scale.setScalar(.9); body.add(torso);
+  const head = monkeHead(furM); head.scale.setScalar(1.45); head.position.y = .74; body.add(head);
+  const arms = [];
+  for (const s of [1, -1]) { const a = new THREE.Group(); a.add(new THREE.Mesh(G.arm, furM), new THREE.Mesh(G.hand, skinM)); a.position.set(.27 * s, .47, 0); a.scale.setScalar(.85); a.userData.s = s; body.add(a); arms.push(a); }
+  const sh = new THREE.Mesh(G.shadow, shadowM); sh.position.y = .012; sh.scale.setScalar(.75); g.add(sh);
+  g.scale.setScalar(.36); scene.add(g);
+  return { g, body, head, arms };
+}
+const MINII_S = .36, _mv = new V3(), _mw = new V3(), _mq = new THREE.Quaternion(), MDOWN = new V3(0, -1, 0);
+function pointArm(M, a, worldT) {   // swing an arm so its hand reaches toward a point in the world
+  M.body.updateWorldMatrix(true, false);
+  _mv.copy(worldT); M.body.worldToLocal(_mv); _mv.sub(a.position);
+  if (_mv.lengthSq() < 1e-6) return;
+  _mq.setFromUnitVectors(MDOWN, _mv.normalize()); a.quaternion.slerp(_mq, .25);
+}
+function restArms(M, k = .2) { for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(.15, 0, .2 * a.userData.s)); a.quaternion.slerp(_mq, k); } }
+
+// ---- squeaks, made on the fly: each minii has its own pitch
+function squeak(m, kind, pos) {
+  if (!AC) return;
+  const t0 = AC.currentTime, out = pannedOut(pos || null, .55), base = 1500 * (m.pitch || 1);
+  const chirp = (t, f0, f1, len, v = .16, type = 'sine') => {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(out); o.start(t); o.stop(t + len + .02);
+  };
+  if (kind === 'yes') { chirp(t0, base * .8, base * 1.3, .09); chirp(t0 + .13, base * .9, base * 1.5, .1); }
+  else if (kind === 'no') { chirp(t0, base * 1.2, base * .8, .12); chirp(t0 + .17, base * 1.1, base * .6, .16); }
+  else if (kind === 'happy') { for (let i = 0; i < 4; i++) chirp(t0 + i * .07, base * (1 + i * .12), base * (1.2 + i * .12), .06, .13); }
+  else if (kind === 'sad') chirp(t0, base * .9, base * .45, .5, .12, 'triangle');
+  else if (kind === 'scared') { for (let i = 0; i < 3; i++) chirp(t0 + i * .16, base * 1.1, base * .95, .12, .07, 'triangle'); }
+  else if (kind === 'q') chirp(t0, base * .75, base * 1.35, .22, .14);
+  else if (kind === 'hmph') { chirp(t0, base * .6, base * .4, .18, .14, 'triangle'); }
+  else chirp(t0, base * kind, base * kind * 1.05, .11, .12);   // a number: one note, for dancing
+}
+
+// ---- the small AI: what did you ask, and what does this minii think about it?
+function hash01(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
+const TOPICS = [
+  [/\b(like|love|lik|luv)s? (me|us)\b|\bmy (friend|buddy|pal)\b|\b(friends|trust me|miss me)\b/, (P, mood) => P.friendly * .75 + mood * .35],
+  [/\b(scared|afraid|frightened|nervous|spooked|terrified)\b/, P => 1 - P.brave],
+  [/\b(brave|tough|strong|fearless)\b/, P => P.brave],
+  [/\b(hungry|starving|banana|bananas|food|eat|snack|feed)\b/, P => P.hungry],
+  [/\b(blood|bloody|gore|rip|ripping|kill|killing|guts|fight|fighting|violence|murder|hurt)\b/, P => P.gore],
+  [/\b(tired|sleepy|sleep|nap|bed|rest)\b/, P => P.sleepy],
+  [/\b(sad|upset|lonely|crying)\b/, (P, mood) => 1 - (.25 + mood * .75)],
+  [/\b(happy|okay|ok|alright|good|fine|glad)\b/, (P, mood) => .25 + mood * .75],
+  [/\b(danc|dance|dancing|boogie)/, P => P.dance],
+  [/\b(play|fun|game|games|toys?)\b/, P => P.playful],
+  [/\b(grumpy|angry|mad|annoyed|cranky)\b/, (P, mood) => P.grumpy * .7 + (1 - mood) * .3],
+  [/\b(cute|adorable|baby|small|tiny|little)\b/, () => .9],
+  [/\b(monsters?|ghosts?|hospital|dark|basement)\b/, P => P.brave * .8],
+  [/\b(minii|monke|monkey|ape)\b/, () => .95],
+  [/\b(real|alive)\b/, () => .85],
+  [/\b(smart|clever)\b/, (P) => .6 + P.playful * .2],
+];
+function miniiThink(m, text) {
+  const q = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9?' ]/g, ' ').replace(/\s+/g, ' ') + ' ', P = m.def.p;
+  const asking = /\?\s*$/.test(q.trim()) || /^ (do|does|did|are|is|am|can|could|will|would|should|have|has|was|were|r|u|you|want|wanna|shall) /.test(q);
+  const wantsDance = /\b(dance|boogie|groove|bust a move)\b/.test(q) && !/\b(like|love|enjoy|good at|favou?rite)\b/.test(q);
+  const noise = hash01(q.trim() + m.def.id), mood = m.mood;
+  if (!q.trim()) return null;
+  if (wantsDance) { const will = P.dance * .75 + mood * .35 + (noise - .5) * .3 - P.sleepy * .15; return will > .5 ? { act: 'dance' } : { act: 'refuse' }; }
+  if (/\b(follow|come here|come on|come with|with me|let s go|lets go)\b/.test(q)) return { act: 'follow' };
+  if (/\b(stay|wait here|wait|sit|stop following)\b/.test(q)) return P.grumpy > .8 && mood < .5 ? { act: 'no' } : { act: 'stay' };
+  if (/\b(jump|hop)\b/.test(q) && !asking) return mood + P.playful > .6 ? { act: 'hop' } : { act: 'no' };
+  if (/\b(spin|twirl|turn around)\b/.test(q)) return { act: 'spin' };
+  if (/\b(wave|hi|hello|hey|hiya|bye|goodbye)\b/.test(q) && !asking) return { act: 'wave' };
+  if (/\b(good (boy|girl|minii|monke|job)|i love you|love you|you re (cute|the best|adorable|sweet)|so cute|best minii|well done)\b/.test(q)) return { act: 'happy', mood: .2 };
+  if (/\b(stupid|ugly|dumb|hate you|bad minii|you suck|smelly|idiot|go away|shut up)\b/.test(q)) return { act: 'sad', mood: -.3 };
+  // a yes or no question: score it by topic and personality
+  let p = null;
+  for (const [re, fn] of TOPICS) if (re.test(q)) { p = fn(P, mood); break; }
+  if (p === null) { if (!asking) return { act: 'confused' }; p = noise; }
+  if (/\b(not|never)\b/.test(q)) p = 1 - p;
+  p += (noise - .5) * .18;
+  if (Math.abs(p - .5) < .05) return { act: 'shrug' };
+  return { act: p > .5 ? 'yes' : 'no' };
+}
+
+// ---- the minii that follows you, and the one in the dome
+const minii = { pet: null, dome: null, domeT: 0, lastAskT: -9 };
+function makeMiniiState(def) {
+  const M = makeMiniiMesh(def.col);
+  return { def, M, pitch: def.pitch, mood: .6, pos: M.g.position, vy: 0, yaw: 0, act: null, actT: 0, actDur: 0, stay: false, petT: 0, idleT: R(3, 7), touchT: 0 };
+}
+function setActivePet(id) {
+  if (minii.pet) { scene.remove(minii.pet.M.g); minii.pet = null; }
+  const def = miniiById(id); if (!def) return;
+  miniiSave.active = id; saveMiniis();
+  const m = makeMiniiState(def); minii.pet = m;
+  placeNear(m, HEAD); miniiBoard && (miniiBoard.dirty = true);
+}
+function placeNear(m, p) {
+  const f = selfFwd(); m.pos.set(p.x + f.x * .9 - f.z * .5, 0, p.z + f.z * .9 + f.x * .5);
+  m.pos.y = Math.max(groundAt(m.pos.x, m.pos.z, p.y), p.y - 2.2);
+}
+function doAct(m, act, dur) { m.act = act; m.actT = 0; m.actDur = dur; }
+function miniiAnswer(m, text) {
+  const r = miniiThink(m, text); if (!r) return;
+  minii.lastAskT = now;
+  if (r.mood) m.mood = clamp(m.mood + r.mood, 0, 1);
+  const n = m.def.name[0] + m.def.name.slice(1).toLowerCase();
+  const say = (t, s) => { showMsg(t, 2.2); squeak(m, s, m.pos); };
+  switch (r.act) {
+    case 'yes': doAct(m, 'nod', 1.4); say(`${n} nods: yes.`, 'yes'); break;
+    case 'no': doAct(m, 'shake', 1.5); say(`${n} shakes its head: no.`, 'no'); break;
+    case 'shrug': doAct(m, 'shrug', 1.5); say(`${n} tilts its head. It isn't sure.`, 'q'); break;
+    case 'confused': doAct(m, 'shrug', 1.5); say(`${n} looks at you, confused. Try a yes or no question.`, 'q'); break;
+    case 'dance': doAct(m, 'dance', 6); showMsg(`${n} dances!`, 2.5); squeak(m, 'happy', m.pos); break;
+    case 'refuse': doAct(m, 'refuse', 1.8); say(`${n} shakes its head and turns away. No dancing.`, 'hmph'); break;
+    case 'follow': m.stay = false; doAct(m, 'nod', 1); say(`${n} nods and follows you.`, 'yes'); break;
+    case 'stay': m.stay = true; doAct(m, 'nod', 1); say(`${n} nods and sits down to wait.`, 'yes'); break;
+    case 'hop': doAct(m, 'hop', 1.6); say(`${n} jumps!`, 'happy'); break;
+    case 'spin': doAct(m, 'spin', 1.4); say(`${n} spins round.`, 'happy'); break;
+    case 'wave': doAct(m, 'wave', 1.8); say(`${n} waves at you.`, 'happy'); break;
+    case 'happy': doAct(m, 'hop', 1.2); say(`${n} squeaks happily.`, 'happy'); break;
+    case 'sad': doAct(m, 'sad', 2.5); say(`${n} looks hurt and turns away.`, 'sad'); break;
+  }
+}
+// your kills: blood-lovers cheer, the timid ones hide their eyes
+function miniiReact(k) {
+  const m = minii.pet; if (!m || m.act || !['heads', 'limbs', 'splats', 'halves', 'spines'].includes(k)) return;
+  if (m.pos.distanceTo(HEAD) > 9) return;
+  if (m.def.p.gore > .6) { doAct(m, 'hop', 1); squeak(m, 'happy', m.pos); }
+  else if (m.def.p.brave < .45) { doAct(m, 'hide', 1.6); squeak(m, 'scared', m.pos); }
+}
+
+// ---- animation: one pose per frame, then whatever it's doing on top
+function animMinii(m, dt, moving, speed) {
+  const M = m.M, t = now, u = m.act ? m.actT / m.actDur : 0;
+  M.body.position.set(0, 0, 0); M.body.rotation.set(0, 0, 0); M.head.rotation.set(0, 0, 0);
+  // hopping along on its knuckles
+  if (moving) { const ph = t * (8 + speed * 2); M.body.position.y = Math.abs(Math.sin(ph)) * .22; M.body.rotation.x = .25; for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-.6 + Math.sin(ph + (a.userData.s > 0 ? 0 : Math.PI)) * .9, 0, .15 * a.userData.s)); a.quaternion.slerp(_mq, .4); } }
+  else { M.body.position.y = Math.sin(t * 2.2) * .015; restArms(M); }
+  // look up at you when it's near
+  if (!moving && !m.act) { const dy = HEAD.y - (m.pos.y + .35), dh = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z); M.head.rotation.x = -clamp(Math.atan2(dy, Math.max(dh, .2)), -.2, .8) * .8; M.head.rotation.z = Math.sin(t * .7) * .06; }
+  if (!m.act) return;
+  m.actT += dt;
+  const k = Math.sin(u * Math.PI);
+  switch (m.act) {
+    case 'nod': M.head.rotation.x = -.35 + Math.sin(m.actT * 16) * .38 * k; break;
+    case 'shake': M.head.rotation.x = -.3; M.head.rotation.y = Math.sin(m.actT * 17) * .6 * k; break;
+    case 'shrug': M.head.rotation.z = Math.sin(m.actT * 4) * .35 * k; M.head.rotation.x = -.3; for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-.4, 0, 1.1 * a.userData.s * k)); a.quaternion.slerp(_mq, .3); } break;
+    case 'refuse': M.body.rotation.y = Math.min(1, m.actT * 3) * 2.4; M.head.rotation.y = Math.sin(m.actT * 15) * .4 * k; M.head.rotation.x = .2; break;
+    case 'sad': M.body.rotation.y = Math.min(1, m.actT * 2) * 2.6; M.head.rotation.x = .5; M.body.position.y = -.03; break;
+    case 'hop': M.body.position.y = Math.abs(Math.sin(m.actT * 9)) * .7 * k; for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-2.8, 0, .4 * a.userData.s)); a.quaternion.slerp(_mq, .3); } break;
+    case 'spin': M.body.rotation.y = u * Math.PI * 2; M.body.position.y = k * .25; break;
+    case 'wave': { const a = M.arms[1]; _mq.setFromEuler(new THREE.Euler(-2.6, 0, -.5 + Math.sin(m.actT * 14) * .5)); a.quaternion.slerp(_mq, .35); M.head.rotation.z = .15; break; }
+    case 'hide': for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-2.5, 0, -.55 * a.userData.s)); a.quaternion.slerp(_mq, .4); } M.head.rotation.x = .35; M.body.position.y = Math.sin(t * 40) * .01; break;
+    case 'dance': {
+      const b = m.actT * 7;   // about 135 bpm
+      M.body.position.y = Math.abs(Math.sin(b)) * .3; M.body.rotation.z = Math.sin(b) * .3; M.body.rotation.y = Math.floor(m.actT / 1.5) % 2 ? Math.sin(b * .5) * .8 : (m.actT % 1.5) / 1.5 * Math.PI * 2;
+      M.head.rotation.z = -Math.sin(b) * .3; M.head.rotation.x = Math.sin(b * 2) * .15;
+      M.arms.forEach((a, i) => { _mq.setFromEuler(new THREE.Euler(-2.4 + Math.sin(b + i * Math.PI) * .9, 0, (.5 + Math.sin(b * 2 + i) * .4) * a.userData.s)); a.quaternion.slerp(_mq, .4); });
+      if (Math.floor(b / Math.PI) !== Math.floor((b - dt * 7) / Math.PI)) squeak(m, [1, 1.25, 1.5, 1.25, 1.12, 1.33][Math.floor(b / Math.PI) % 6], m.pos);
+      break;
+    }
+  }
+  if (m.actT >= m.actDur) { m.act = null; if (m.stay === false && m.def.p.grumpy > .8 && Math.random() < .2) squeak(m, 'hmph', m.pos); }
+}
+function updatePet(dt) {
+  const m = minii.pet; if (!m) return;
+  const vis = mode !== 'menu'; m.M.g.visible = vis; if (!vis) return;
+  m.mood += (.6 - m.mood) * dt * .01;
+  // where it wants to be: a little behind you and to the side
+  const f = selfFwd(), tx = HEAD.x + f.x * .85 - f.z * .5, tz = HEAD.z + f.z * .85 + f.x * .5;
+  const far = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
+  if (zoneKey(m.pos.x) !== zoneKey(HEAD.x) || far > 14 || Math.abs(HEAD.y - m.pos.y) > 6) { if (!m.stay || zoneKey(m.pos.x) !== zoneKey(HEAD.x)) { m.stay = false; placeNear(m, HEAD); squeak(m, 'happy', m.pos); } }
+  let moving = false, speed = 0;
+  const busy = m.act && m.act !== 'hide';
+  if (!m.stay && !busy) {
+    const dx = tx - m.pos.x, dz = tz - m.pos.z, d = Math.hypot(dx, dz);
+    if (d > .35) { speed = Math.min(4.5, d * 2.6); moving = true; m.pos.x += dx / d * speed * dt; m.pos.z += dz / d * speed * dt; m.yaw = Math.atan2(dx, dz); }
+  }
+  if (!moving) { const dx = HEAD.x - m.pos.x, dz = HEAD.z - m.pos.z; if (Math.hypot(dx, dz) > .2 && (!m.act || m.act === 'nod' || m.act === 'shake' || m.act === 'shrug' || m.act === 'wave' || m.act === 'hop')) m.yaw = Math.atan2(dx, dz); }
+  // walls push it back, gravity pulls it down
+  _mw.set(m.pos.x, m.pos.y + .18, m.pos.z); pushOut(_mw, .14, null); m.pos.x = _mw.x; m.pos.z = _mw.z;
+  const gy = groundAt(m.pos.x, m.pos.z, m.pos.y + .45);
+  if (m.pos.y > gy + .01) { m.vy -= 9.8 * dt; m.pos.y = Math.max(gy, m.pos.y + m.vy * dt); } else { m.pos.y = gy; m.vy = 0; }
+  let dy = m.yaw - m.M.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.M.g.rotation.y += dy * Math.min(1, dt * 10);
+  // pat its head and it's happy
+  m.petT -= dt;
+  if (m.petT <= 0 && !m.act) for (const h of HL) if (h.intact && h.pos.distanceTo(_mw.set(m.pos.x, m.pos.y + .35, m.pos.z)) < .2) { m.petT = 3; m.mood = clamp(m.mood + .1, 0, 1); doAct(m, 'hop', .8); squeak(m, 'happy', m.pos); buzz(h, .3, 40); break; }
+  // now and then, on its own
+  m.idleT -= dt;
+  if (m.idleT <= 0 && !m.act && !moving) { m.idleT = R(6, 12); const P = m.def.p; if (Math.random() < P.playful * .5) { doAct(m, Math.random() < .5 ? 'spin' : 'hop', 1.2); squeak(m, 'happy', m.pos); } else if (Math.random() < .5) squeak(m, P.sleepy > .8 ? 'sad' : 'q', m.pos); }
+  animMinii(m, dt, moving, speed);
+}
+
+// ---- the glass dome in the shop
+const DOME = { c: new V3(-14.8, .7, 8), r: .85 };
+addBox(DOME.c.x, 0, DOME.c.z, 1.9, .7, 1.9, lam(0x2a2628), false, 1); addBox(DOME.c.x, .7, DOME.c.z, 1.96, .04, 1.96, new THREE.MeshPhongMaterial({ color: 0x8a1c24, shininess: 40 }), true, 1);
+addCollider(DOME.c.x, .7, DOME.c.z, DOME.r * 2, DOME.r, DOME.r * 2);
+flushStatics();
+const domeM = new THREE.MeshPhongMaterial({ color: 0xcfe8ff, transparent: true, opacity: .2, shininess: 120, specular: 0xffffff, depthWrite: false, side: THREE.DoubleSide });
+const domeMesh = new THREE.Mesh(new THREE.SphereGeometry(DOME.r, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), domeM); domeMesh.position.copy(DOME.c); scene.add(domeMesh);
+const domeRing = new THREE.Mesh(new THREE.TorusGeometry(DOME.r, .025, 6, 32), steelM); domeRing.rotation.x = Math.PI / 2; domeRing.position.copy(DOME.c); scene.add(domeRing);
+function nextDomeMinii() {
+  const left = MINIIS.filter(d => !miniiSave.owned.includes(d.id));
+  if (minii.dome) { scene.remove(minii.dome.M.g); minii.dome = null; }
+  domeMesh.position.copy(DOME.c); domeM.opacity = .2;
+  if (!left.length) { domeSign && domeSign.redraw(); return; }
+  const m = makeMiniiState(left[Math.floor(Math.random() * left.length)]);
+  m.state = 'cower'; m.nearT = 0; m.touchT = 0; m.whimperT = 2; m.pos.copy(DOME.c); minii.dome = m;
+  domeSign && domeSign.redraw();
+}
+function claimDome() {
+  const m = minii.dome; if (!m) return;
+  miniiSave.owned.push(m.def.id); saveMiniis();
+  minii.domeT = 1.4; m.state = 'free';
+  squeak(m, 'happy', m.pos); setTimeout(() => squeak(m, 'happy', m.pos), 350);
+  showMsg(`${m.def.name} is yours! ${m.def.about} Ask it yes or no questions: ${mode === 'vr' ? 'look at it up close' : 'press N'}.`, 6);
+}
+const _dray = new THREE.Ray(), _dhit = new V3();
+function deskDomeReach(target) {   // desktop: look at the glass and hold left click to put your hand on it
+  if (!minii.dome || minii.domeT > 0) return false;
+  _dray.origin.copy(HEAD); _dray.direction.set(0, 0, -1).applyQuaternion(HEADQ);
+  const sph = new THREE.Sphere(DOME.c, DOME.r + .05);
+  if (!_dray.intersectSphere(sph, _dhit) || _dhit.distanceTo(HEAD) > 2.3 || _dhit.y < DOME.c.y + .15) return false;
+  target.copy(_dhit); return true;
+}
+function updateDome(dt) {
+  if (minii.domeT > 0) {   // the glass lifts away, and the minii hops out to you
+    minii.domeT -= dt; domeMesh.position.y = DOME.c.y + (1.4 - minii.domeT) * 1.4; domeM.opacity = .2 * Math.max(0, minii.domeT / 1.4);
+    const m = minii.dome;
+    if (m) { m.pos.y = DOME.c.y + Math.abs(Math.sin(minii.domeT * 9)) * .15; animMinii(m, dt, false, 0); }
+    if (minii.domeT <= 0) { const id = m.def.id; scene.remove(m.M.g); minii.dome = null; setActivePet(id); setTimeout(nextDomeMinii, 8000); }
+    return;
+  }
+  const m = minii.dome; if (!m) return;
+  const inShop = zoneKey(HEAD.x) === 'lobby' && HEAD.x < -10 && HEAD.z > -8 && HEAD.z < 12;
+  m.M.g.visible = inShop; if (!inShop) return;
+  // is a hand held against the glass?
+  let hand = null;
+  for (const h of HL) { if (!h.intact) continue; const d = h.pos.distanceTo(DOME.c); if (h.pos.y > DOME.c.y + .12 && d < DOME.r + .22 && d > DOME.r - .3) { hand = h; break; } }
+  m.nearT = hand ? m.nearT + dt : Math.max(0, m.nearT - dt * 2);
+  const away = _mv.set(DOME.c.x - HEAD.x, 0, DOME.c.z - HEAD.z).normalize();
+  let goal, faceYaw;
+  if (m.nearT > .6 && hand) {
+    // it creeps toward your hand, slowly
+    const dir = _mw.set(hand.pos.x - DOME.c.x, 0, hand.pos.z - DOME.c.z).normalize();
+    goal = DOME.c.clone().addScaledVector(dir, DOME.r - .38); faceYaw = Math.atan2(dir.x, dir.z);
+    const dist = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
+    const sp = .22 + m.def.p.friendly * .12;
+    if (dist > .03) { m.pos.x += (goal.x - m.pos.x) / dist * Math.min(dist, sp * dt); m.pos.z += (goal.z - m.pos.z) / dist * Math.min(dist, sp * dt); }
+    if (m.state === 'cower') { m.state = 'approach'; squeak(m, 'q', m.pos); }
+    m.yaw = faceYaw; animMinii(m, dt, dist > .05, .3);
+    if (dist < .08) {   // its little hand on yours, through the glass
+      const a = m.M.arms[1]; const tgt = DOME.c.clone().addScaledVector(dir, DOME.r - .02); tgt.y = clamp(hand.pos.y, DOME.c.y + .2, DOME.c.y + .5);
+      pointArm(m.M, a, tgt); m.M.head.rotation.x = -.5;
+      if (m.touchT === 0) { squeak(m, 'yes', m.pos); buzz(hand, .25, 60); }
+      m.touchT += dt; if (m.touchT > 1.8) { buzz(hand, .8, 120); claimDome(); }
+    } else m.touchT = 0;
+  } else {
+    // backed against the far side of the glass, shaking
+    goal = DOME.c.clone().addScaledVector(away, DOME.r - .33); faceYaw = Math.atan2(-away.x, -away.z);
+    const dist = Math.hypot(goal.x - m.pos.x, goal.z - m.pos.z);
+    if (dist > .02) { const sp = m.state === 'approach' ? .5 : 1.2; m.pos.x += (goal.x - m.pos.x) * Math.min(1, dt * sp); m.pos.z += (goal.z - m.pos.z) * Math.min(1, dt * sp); }
+    if (m.state === 'approach') { m.state = 'cower'; squeak(m, 'scared', m.pos); }
+    m.touchT = 0; m.yaw = faceYaw;
+    m.act = 'hide'; m.actT = .5; m.actDur = 99; animMinii(m, dt, false, 0); m.act = null;
+    m.M.body.position.x = Math.sin(now * 37) * .02;
+    const close = Math.hypot(HEAD.x - DOME.c.x, HEAD.z - DOME.c.z) < 3.5;
+    m.whimperT -= dt; if (m.whimperT <= 0) { m.whimperT = R(2.5, 5); if (close) squeak(m, 'scared', m.pos); }
+  }
+  m.pos.y = DOME.c.y;
+  let dy = m.yaw - m.M.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.M.g.rotation.y += dy * Math.min(1, dt * 6);
+}
+let domeSign = null;
+function buildMiniiSign() {
+  domeSign = sign(512, 300, 1.5, new V3(-14.8, 2.35, 9.2), Math.PI, (g, w, h) => {
+    g.fillStyle = '#100e12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7ad8ff'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#7ad8ff'; g.font = '800 62px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('MINII', w / 2, 80);
+    g.fillStyle = '#efe6d2'; g.font = '600 28px Rubik, sans-serif';
+    if (minii.dome || minii.domeT > 0) { g.fillText('A baby monke. It\'s scared.', w / 2, 140); g.fillText('Hold your hand against the glass', w / 2, 180); g.fillText('and wait for it to come to you.', w / 2, 216); g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 21px Rubik, sans-serif'; g.fillText('Desktop: look at the glass, hold left click', w / 2, 244); }
+    else { g.fillText('Every minii has a home.', w / 2, 150); g.fillText(`You have all ${MINIIS.length}!`, w / 2, 195); }
+    g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 22px Rubik, sans-serif'; g.fillText(`${miniiSave.owned.length} of ${MINIIS.length} adopted`, w / 2, 270);
+  });
+}
+
+// ---- asking: VR gets a board beside the minii when you look at it up close; desktop presses N
+const MINII_ASKS = ['Do you like me?', 'Are you happy?', 'Are you scared?', 'Are you hungry?', 'Do you like blood?', 'Dance!', 'Follow me', 'Stay here', 'Jump!', 'Wave!'];
+const mb = { page: 'ask', typed: '', open: false };
+function petName() { return minii.pet ? minii.pet.def.name : ''; }
+function swapPet() { const o = miniiSave.owned; if (o.length < 2) return; const i = o.indexOf(miniiSave.active); setActivePet(o[(i + 1) % o.length]); const m = minii.pet; showMsg(`${m.def.name}: ${m.def.about}`, 4); squeak(m, 'happy', m.pos); }
+function drawMiniiBoard(g, W, H, btn) {
+  const m = minii.pet; if (!m) return;
+  g.fillStyle = 'rgba(12,11,6,.94)'; g.beginPath(); g.roundRect ? g.roundRect(2, 2, W - 4, H - 4, 24) : g.rect(2, 2, W - 4, H - 4); g.fill();
+  const col = '#' + m.def.col.toString(16).padStart(6, '0'); g.strokeStyle = col; g.lineWidth = 6; g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = col; g.font = '800 44px Rubik, sans-serif'; g.fillText('ASK ' + m.def.name, 24, 46);
+  if (miniiSave.owned.length > 1) btn(W - 196, 14, 180, 60, 'SWAP', swapPet);
+  if (mb.page === 'ask') {
+    MINII_ASKS.forEach((q, i) => btn(16 + (i % 2) * 500, 92 + Math.floor(i / 2) * 78, 488, 66, q, () => miniiAnswer(m, q), { font: 30 }));
+    btn(16, 92 + 5 * 78, 992, 66, 'TYPE YOUR OWN QUESTION', () => { mb.page = 'type'; mb.typed = ''; }, { hot: true, font: 30 });
+  } else {
+    g.fillStyle = 'rgba(239,230,210,.12)'; g.fillRect(16, 90, W - 32, 64);
+    g.textAlign = 'left'; g.fillStyle = mb.typed ? '#efe6d2' : 'rgba(239,230,210,.5)'; g.font = '700 32px Rubik, sans-serif'; g.fillText(mb.typed ? mb.typed + '_' : 'Type a yes or no question', 32, 122);
+    const rows = ['QWERTYUIOP', 'ASDFGHJKL?', 'ZXCVBNM'];
+    rows.forEach((r, ri) => [...r].forEach((ch, i) => btn(16 + i * 98 + ri * 22, 170 + ri * 76, 90, 68, ch, () => { if (mb.typed.length < 40) mb.typed += ch.toLowerCase(); })));
+    btn(16 + 7 * 98 + 44, 170 + 2 * 76, 262, 68, 'SPACE', () => { if (mb.typed.length < 40) mb.typed += ' '; });
+    btn(16, 406, 240, 66, 'BACK', () => { mb.page = 'ask'; });
+    btn(268, 406, 240, 66, 'DELETE', () => { mb.typed = mb.typed.slice(0, -1); });
+    btn(520, 406, 488, 66, 'ASK', () => { if (mb.typed.trim()) { miniiAnswer(m, mb.typed + (/\?$/.test(mb.typed.trim()) ? '' : '?')); mb.typed = ''; } }, { hot: true });
+  }
+  g.textAlign = 'left'; g.fillStyle = 'rgba(239,230,210,.6)'; g.font = '600 20px Rubik, sans-serif'; g.fillText(m.def.about, 24, H - 24);
+}
+const miniiBoard = makePanel(1024, 600, .62, drawMiniiBoard);
+miniiBoard.mesh.visible = false; miniiBoard.near = 3;
+function updateMiniiBoard() {
+  const m = minii.pet;
+  if (!m || mode !== 'vr') { miniiBoard.mesh.visible = false; mb.open = false; return; }
+  const dx = m.pos.x - HEAD.x, dz = m.pos.z - HEAD.z, d = Math.hypot(dx, dz);
+  _mv.set(0, 0, -1).applyQuaternion(HEADQ); const look = _mv.dot(_mw.set(dx, m.pos.y + .3 - HEAD.y, dz).normalize());
+  if (!mb.open && d < 1.4 && look > .85 && !minii.dome?.touchT) { mb.open = true; mb.page = 'ask'; miniiBoard.dirty = true; }
+  else if (mb.open && (d > 2.4 || (look < .35 && now - minii.lastAskT > 4))) mb.open = false;
+  miniiBoard.mesh.visible = mb.open; if (!mb.open) return;
+  // beside the minii, at chest height, turned to you
+  const side = _mw.set(-dz, 0, dx).normalize();
+  const want = new V3(m.pos.x - dx * .35 + side.x * .42, HEAD.y - .35, m.pos.z - dz * .35 + side.z * .42);
+  if (miniiBoard.mesh.position.distanceTo(want) > .5) miniiBoard.mesh.position.copy(want); else miniiBoard.mesh.position.lerp(want, .05);
+  miniiBoard.mesh.lookAt(HEAD.x, miniiBoard.mesh.position.y + .1, HEAD.z);
+}
+function openMiniiBox() {
+  if (!minii.pet) { showMsg('You don\'t have a minii yet. There\'s one in the glass dome in the SHOP.', 3.5); return; }
+  if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { }
+  $('#mbName').textContent = 'Ask ' + minii.pet.def.name; $('#mbAbout').textContent = minii.pet.def.about;
+  $('#mbSwap').hidden = miniiSave.owned.length < 2;
+  const q = $('#mbQuick'); q.innerHTML = '';
+  for (const t of MINII_ASKS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => miniiAnswer(minii.pet, t)); q.append(b); }
+  $('#miniiBox').hidden = false; $('#mbIn').value = ''; $('#mbIn').focus();
+}
+function closeMiniiBox() { $('#miniiBox').hidden = true; $('#mbIn').blur(); if (mode === 'desk') lockMouse(); }
+$('#mbForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#mbIn').value.trim(); if (v && minii.pet) miniiAnswer(minii.pet, v); $('#mbIn').value = ''; });
+$('#mbClose').addEventListener('click', closeMiniiBox);
+$('#mbSwap').addEventListener('click', () => { swapPet(); openMiniiBox(); });
+// other players' miniis: they follow their owner and copy whatever it's doing
+const MINII_ACTS = { nod: 1.4, shake: 1.5, shrug: 1.5, refuse: 1.8, sad: 2.5, hop: 1.2, spin: 1.4, wave: 1.8, dance: 6 };
+function updateRemotePet(rp, dt) {
+  const want = rp.alive && mode !== 'menu' ? rp.miId : '';
+  if (rp.pet && rp.pet.def.id !== want) { scene.remove(rp.pet.M.g); rp.pet = null; }
+  if (!want) return;
+  if (!rp.pet) { rp.pet = makeMiniiState(miniiById(want)); rp.pet.pos.set(rp.H.x, groundAt(rp.H.x, rp.H.z, rp.H.y), rp.H.z); rp.pet.lastAct = ''; }
+  const m = rp.pet;
+  if (rp.miAct !== m.lastAct) { m.lastAct = rp.miAct; if (MINII_ACTS[rp.miAct]) doAct(m, rp.miAct, MINII_ACTS[rp.miAct]); }
+  const f = new V3(0, 0, -1).applyQuaternion(rp.Q); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+  const tx = rp.H.x + f.x * .85 - f.z * .5, tz = rp.H.z + f.z * .85 + f.x * .5, dx = tx - m.pos.x, dz = tz - m.pos.z, d = Math.hypot(dx, dz);
+  if (d > 12) { m.pos.x = tx; m.pos.z = tz; }
+  let moving = false, speed = 0;
+  if (d > .45 && !m.act) { speed = Math.min(4.2, d * 2.2); moving = true; m.pos.x += dx / d * speed * dt; m.pos.z += dz / d * speed * dt; m.yaw = Math.atan2(dx, dz); }
+  else m.yaw = Math.atan2(rp.H.x - m.pos.x, rp.H.z - m.pos.z);
+  const gy = groundAt(m.pos.x, m.pos.z, Math.max(m.pos.y, rp.H.y - 1) + .45); m.pos.y += (gy - m.pos.y) * Math.min(1, dt * 12);
+  let dy = m.yaw - m.M.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.M.g.rotation.y += dy * Math.min(1, dt * 10);
+  animMinii(m, dt, moving, speed);
+}
+nextDomeMinii();
+if (miniiSave.active && miniiSave.owned.includes(miniiSave.active)) setActivePet(miniiSave.active);
+function updateMiniis(dt) { updateDome(dt); updatePet(dt); updateMiniiBoard(); }
+
 
 // ---------- the map menu: Y (left controller) in VR, L on desktop ----------
 const MAPS = [
