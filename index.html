@@ -105,6 +105,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend them in the lobby's SHOP, down the corridor on the left: grab an item to buy it, wear it, or take it off. The statue at the back shows your look.</li>
           <li>The computer in the start room: poke its screen to change your fur colour, set the name other players see over your head, or join a room with a code.</li>
           <li>Maps: there are 9, plus Be the Monster: the jungle, caves, mall, butcher's meat plant, hospital, snowy forest, carnival, city rooftops and desert canyon. Open the map menu and pick one. Each map has a portal back to the lobby. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
+          <li>Section B: go through the door under the catwalk in the main hall. Step into the red corridors and the cage opens: run through all four to the green EXIT before the monsters catch you. Each escape pays 75 coins, and your best time goes on the board. Stairs in the checkpoint room go down to the basement.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
           <li>Be the Monster (multiplayer only): pick MONSTER in the map menu. In the pit, one player becomes a giant monster that kills with one hit. Everyone else runs. Rip the monster's head off and you become the monster.</li>
@@ -772,7 +773,7 @@ function updateMusic(dt) {
   if (!music.lobby) return;
   const zk = zoneKey(HEAD.x); if (mode !== 'menu' && zk !== self.lastZone) { self.lastZone = zk; questVisit(zk); }
   const j = zk === 'jungle' || zk === 'caves' || zk === 'pit' || zk === 'snow' || zk === 'desert' ? 1 : 0;
-  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : zk === 'city' || zk === 'desert' ? .032 : zk === 'carnival' ? .04 : zk === 'lobby' ? .022 : .05) - scene.fog.density) * Math.min(1, dt * 2);
+  if (!fogSave.on && mode !== 'menu') scene.fog.density += ((zk === 'caves' ? .065 : zk === 'mall' ? .03 : zk === 'snow' ? .04 : zk === 'hospital' ? .06 : zk === 'city' || zk === 'desert' ? .032 : zk === 'carnival' ? .04 : zk === 'lobby' ? (HEAD.z < -30.6 ? .05 : .022) : .05) - scene.fog.density) * Math.min(1, dt * 2);
   for (const k in music) { const a = music[k], want = musicOn && mode !== 'menu' ? (k === 'jungle' ? j * .45 : (1 - j) * .4) : 0; a.volume = clamp(a.volume + clamp(want - a.volume, -dt * .35, dt * .35), 0, 1); }
 }
 const HEAD = new V3(), HEADQ = new THREE.Quaternion();
@@ -849,6 +850,7 @@ const QUESTS = [
   { k: 'pvpHeads', t: n => n === 1 ? "Rip another player's head off" : `Rip ${n} players' heads off`, g: [1, 10, 25] },
   { k: 'ores', t: n => `Mine ${n} silver or gold ore`, g: [10, 50, 150] },
   { k: 'grotto', t: () => 'Swim through the flooded passage to the Drowned Grotto', g: [1] },
+  { k: 'escapes', t: n => n === 1 ? 'Escape the monsters in Section B' : `Escape Section B ${n} times`, g: [1, 5, 15] },
   { k: 'monsterKills', t: n => n === 1 ? 'Rip the monster\'s head off in the pit' : `Rip the monster's head off ${n} times`, g: [1, 5] },
 ];
 let qs = { c: {}, lv: {}, seen: [] };
@@ -1064,7 +1066,8 @@ const crate = (x, y, z, s = 1.3) => addBox(x, y, z, s, s, s, steelM, false, s);
   addBox(0, -1, 23.1, 16.5, 1, 14.2, tileM, false, 2.4);
   addBox(0, H, -7, 61, .4, 47, steelDarkM, false, 1.5);                        // the high roof
   // outer walls
-  addBox(0, 0, -30.25, 61, H, .5, concreteM, false, 3);
+  addBox(-11.2, 0, -30.25, 38.6, H, .5, concreteM, false, 3); addBox(21.2, 0, -30.25, 18.6, H, .5, concreteM, false, 3); addBox(10, 4, -30.25, 3.8, H - 4, .5, concreteM, false, 3);   // a doorway into Section B
+  addBox(10, -.5, -30.375, 4, .5, .35, steelDarkM, false, 1); hazardStrip(10, -29.7, 3.8);
   for (const s of [-1, 1]) addBox(s * 30.25, 0, -9, .5, H, 42.5, concreteM, false, 3);
   for (const s of [-1, 1]) {
     addBox(s * 21.1, 0, 12.25, 18.4, H, .5, concreteM, false, 3);              // the side rooms' front walls
@@ -1209,6 +1212,101 @@ const crate = (x, y, z, s = 1.3) => addBox(x, y, z, s, s, s, steelM, false, s);
   // low hills far off, black against the fog
   const hillM = lam(0x1a1c18, null, { flatShading: true });
   for (const [x, z, s, h] of [[-40, 78, 26, 14], [-6, 84, 30, 18], [32, 76, 24, 12], [46, 62, 20, 10], [-46, 64, 22, 12]]) addStatic(new THREE.IcosahedronGeometry(1, 1), hillM, new V3(x, -2, z), null, new V3(s, h, s * .8));
+}
+// ---------- SECTION B: through the door under the hall's catwalk. A checkpoint room, a run from the monsters, and a basement ----------
+const SECB_SPAWN = new V3(12, 0, -33.5), BASE_Y = -5;
+const LANE_Z = [-45.25, -50.75, -56.25, -61.75];
+const chaseLights = [], chaseGate = new THREE.Group();
+let furnaceGlow = null;
+{
+  const H = 4.5, wallM = lam(0x74746e, concreteTex);
+  const W = (x, z, w, d) => addBox(x, 0, z, w, H, d, wallM, false, 3);
+  // floors: the lanes, the way back and the safe room, the passage, and the checkpoint room around the stairwell (x 3..6, z -32..-41.5)
+  addBox(0, -.5, -53.6, 53, .5, 22.3, tileM, false, 2.4);
+  addBox(31.25, -.5, -47.6, 10.5, .5, 34.3, tileM, false, 2.4);
+  addBox(24.25, -.5, -34, 3.5, .5, 7, tileM, false, 2.4);
+  addBox(14.25, -.5, -36.5, 16.5, .5, 12, tileM, false, 2.4); addBox(2.5, -.5, -36.5, 1, .5, 12, tileM, false, 2.4);
+  addBox(4.5, -.5, -31.25, 3, .5, 1.5, tileM, false, 2.4); addBox(4.5, -.5, -42, 3, .5, 1, tileM, false, 2.4);
+  addBox(5, H, -47.6, 63.5, .3, 34.6, steelDarkM, false, 1.5);                  // one low ceiling over all of it
+  // the checkpoint room (x 2..22, z -30.5..-42.5)
+  W(1.75, -36.6, .5, 12.2); W(22.25, -39.9, .5, 5.8);
+  W(24.1, -37.25, 4.3, .5);                                                     // the passage out to the way back
+  // the lanes: four long lanes joined at alternate ends, with the monsters' cage at the end of the first
+  W(-4.75, -42.5, 43.5, .5); W(23.75, -42.5, 5.5, .5); addBox(19, 3, -42.5, 4, 1.5, .5, wallM, false, 3);
+  W(-26.25, -53.6, .5, 22.3); W(5, -64.5, 63, .5);
+  W(2, -48, 48, .5); W(-2, -53.5, 48, .5); W(2, -59, 48, .5);
+  W(26.25, -48.5, .5, 22.5); W(26.25, -64.1, .5, .8); addBox(26.25, 3, -61.75, .5, 1.5, 4, wallM, false, 3);
+  // the way back and the safe room
+  W(30.75, -42.75, .5, 24.5); W(33.5, -54.75, 6, .5); W(36.25, -59.75, .5, 10);
+  // the cage: you can't get in, they can get out
+  addCollider(21.4, 0, -45.25, .2, H, 5);
+  for (let z = -47.5; z <= -43; z += .3) { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, 3.9, .05), steelM); b.position.set(21.4, 1.95, z); chaseGate.add(b); }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 5), steelDarkM); bar.position.set(21.4, .1, -45.25); chaseGate.add(bar); scene.add(chaseGate);
+  addBox(21.4, 3.9, -45.25, .3, .6, 5, hazardM, true, 1);
+  // things in the way: crates and barrels against the walls, so you have to weave
+  for (const [x, z, s] of [[10, -43.5, 1.3], [-1, -47, 1.1], [-13, -43.6, 1.3], [-14, -49.1, 1.3], [-2.5, -52.4, 1.2], [11, -49.2, 1], [12.3, -49.2, 1.3], [9, -55.1, 1.3], [-4, -57.4, 1.2], [-15, -55.1, 1], [-10, -62.9, 1.3], [4, -60.4, 1.1], [16, -62.9, 1.2]]) addBox(x, 0, z, s, s, s, steelM, false, s);
+  addBox(0, 0, -56.25, .8, .55, 3, steelDarkM, false, 1);                       // a low barrier to jump
+  addBox(-18, 0, -61.75, .8, .55, 3.4, hazardM, false, 1);
+  // red emergency strips and lights, one per lane. They flash while you run.
+  for (const z of LANE_Z) {
+    addStatic(BOXG, glowM(0xff2414), new V3(0, H - .04, z), null, new V3(48, .05, .14));
+    const L = new THREE.PointLight(0xff3020, 1.3, 30, 1); L.position.set(0, 3.7, z); scene.add(L); chaseLights.push(L);
+  }
+  fluoro(12, 4.2, -36.5);
+  const safe = new THREE.PointLight(0x60ff90, 1.6, 16, 1.2); safe.position.set(32.5, 3.6, -60); scene.add(safe);
+  addStatic(BOXG, glowM(0x7aff9a), new V3(32.5, H - .04, -60), null, new V3(2.4, .05, .4));
+  addBox(35.2, 0, -59.5, .8, .45, 3, plankM, false, 1);                         // a bench to catch your breath
+  addBox(28.6, 0, -40, .6, .45, 2.2, plankM, false, 1);
+  for (let i = 0; i < 18; i++) { _n.set(0, 1, 0); splat(new V3(R(-24, 24), 0, LANE_Z[i % 4] + R(-2, 2)), _n, R(.2, .6)); }
+  for (let i = 0; i < 8; i++) splat(new V3(R(-22, 22), R(.4, 2.6), -42.76 - (i % 2) * .02), new V3(0, 0, -1), R(.1, .25));
+
+  // ---- the basement (x -6..22, z -31..-50, floor at y -5): boilers, a furnace, cages, and a door that someone chained shut
+  const BY = BASE_Y, bM = lam(0x56564e, concreteTex);
+  addBox(8, BY - .5, -40.5, 28.5, .5, 19.5, lam(0x55554e, tileTex), false, 2.4);
+  for (const [x, z, w, d] of [[-6.25, -40.5, .5, 19.5], [22.25, -40.5, .5, 19.5], [8, -31, 28.5, .5], [8, -50, 28.5, .5]]) addBox(x, BY, z, w, 4.5, d, bM, false, 3);
+  for (const [x, z, w, d] of [[-1.625, -40.5, 9.25, 19.5], [14.125, -40.5, 16.25, 19.5], [4.5, -31.375, 3, 1.25], [4.5, -45.875, 3, 8.75]]) addBox(x, -.8, z, w, .3, d, steelDarkM, false, 1.5);
+  // stairs down from the checkpoint room, with a railing round the hole
+  for (let i = 0; i < 9; i++) addBox(4.5, BY, -32.475 - .95 * i, 3, (-.5 * (i + 1)) - BY, .95, steelM, false, 1);
+  for (const x of [2.95, 6.1]) { addCollider(x, 0, -36.75, .1, 1, 9.5); addBox(x, .95, -36.75, .07, .07, 9.5, steelM, true, 1); for (let z = -32; z >= -41.5; z -= 1.9) addBox(x, 0, z, .06, 1, .06, steelM, true, 1); }
+  addCollider(4.5, 0, -41.55, 3.3, 1, .1); addBox(4.5, .95, -41.55, 3.2, .07, .07, steelM, true, 1);
+  hazardStrip(4.5, -31.8, 3);
+  // boilers and pipes
+  const cyl = (r, l, s = 12) => new THREE.CylinderGeometry(r, r, l, s);
+  for (const z of [-35, -40, -45]) {
+    addStatic(cyl(1.05, 3.2), lam(0x5a4a3a, metalTex), new V3(-3.4, BY + 1.6, z)); addCollider(-3.4, BY, z, 2.1, 3.2, 2.1);
+    addStatic(cyl(.14, 1.2, 8), pipeM, new V3(-3.4, BY + 3.75, z));
+    addStatic(new THREE.TorusGeometry(.2, .03, 6, 12), mat(0xa01818), new V3(-2.3, BY + 1.4, z), new THREE.Euler(0, Math.PI / 2, 0));
+  }
+  addStatic(cyl(.14, 17, 8), pipeM, new V3(-3.4, -1.5, -40.5), new THREE.Euler(Math.PI / 2, 0, 0));
+  for (const y of [-1.3, -1.6]) addStatic(cyl(.09, 28, 8), pipeM, new V3(8, y, -49.6), new THREE.Euler(0, 0, Math.PI / 2));
+  // the furnace, still burning
+  addBox(19.8, BY, -43, 3.6, 2.8, 3.4, lam(0x3a3430, metalTex), false, 1.5);
+  addStatic(cyl(.3, 2.2, 8), pipeM, new V3(20.5, BY + 3.9, -43));
+  furnaceGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .9), glowM(0xff6a14)); furnaceGlow.position.set(17.98, BY + .95, -43); furnaceGlow.rotation.y = -Math.PI / 2; scene.add(furnaceGlow);
+  const fL = new THREE.PointLight(0xff7a30, 2.2, 15, 1.2); fL.position.set(16.6, BY + 1.3, -43); scene.add(fL);
+  flickers.push({ L: fL, flame: furnaceGlow, base: 2.2, ph: 3 });
+  // one bare bulb on a cord
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), glowM(0xffe0a8)); bulb.position.set(9, -1.9, -38.5); scene.add(bulb);
+  addBox(9, -1.85, -38.5, .02, 1.05, .02, darkWoodM, true, 1);
+  const bL = new THREE.PointLight(0xffd8a0, 2, 22, 1.2); bL.position.set(9, -2.1, -38.5); scene.add(bL);
+  flickers.push({ L: bL, flame: bulb, base: 2, ph: 7, tube: true });
+  // cages along the back wall
+  for (const cx of [11, 15]) {
+    addCollider(cx, BY, -48.4, 2.6, 2.4, 2.6);
+    for (let i = 0; i <= 8; i++) { const t = -1.3 + i * .325; addBox(cx + t, BY, -47.1, .05, 2.4, .05, steelM, true, 1); addBox(cx - 1.3, BY, -48.4 + t, .05, 2.4, .05, steelM, true, 1); addBox(cx + 1.3, BY, -48.4 + t, .05, 2.4, .05, steelM, true, 1); }
+    addBox(cx, BY + 2.4, -48.4, 2.7, .08, 2.7, steelDarkM, true, 1);
+  }
+  // the chained door, with hazard tape across it
+  addBox(4, BY, -49.68, 2.2, 3, .16, lam(0x3a3c40, metalTex), true, 1);
+  for (const y of [1, 1.8, 2.4]) addBox(4, BY + y, -49.56, 2.6, .12, .04, hazardM, true, 1);
+  for (let i = 0; i < 6; i++) addStatic(new THREE.TorusGeometry(.07, .02, 5, 8), steelM, new V3(3 + i * .4, BY + 1.5 + Math.sin(i) * .08, -49.52), new THREE.Euler(0, i % 2 ? 0 : Math.PI / 2, .3));
+  // crates, a shelf, and water on the floor
+  for (const [x, z, s] of [[19, -33, 1.3], [20.3, -33, 1.3], [19.6, -33, 1.3], [8, -33, 1], [0.5, -48.5, 1.2]]) addBox(x, BY, z, s, s, s, steelM, false, s);
+  addBox(19.6, BY + 1.3, -33, 1.1, 1.1, 1.1, steelM, false, 1.1);
+  addBox(17.2, BY, -31.6, 4, 2.4, .7, steelDarkM, false, 1);
+  const wetM = new THREE.MeshPhongMaterial({ color: 0x0c1010, shininess: 90, specular: 0x556060, transparent: true, opacity: .85, depthWrite: false });
+  for (const [x, z, s] of [[2, -38, 2.4], [10, -44, 3], [15, -36, 1.8], [-1, -47, 2]]) addStatic(new THREE.CircleGeometry(s / 2, 14), wetM, new V3(x, BY + .012, z), new THREE.Euler(-Math.PI / 2, 0, 0), new V3(1, .7, 1));
+  for (let i = 0; i < 12; i++) { _n.set(0, 1, 0); splat(new V3(R(-4, 20), BY, R(-48, -32)), _n, R(.2, .6)); }
 }
 
 // ---------- ARENA: a moonlit jungle at x = 100 ----------
@@ -2640,7 +2738,7 @@ function ripOwnArm(victim, holder) {
   buzz(holder, 1, 200); buzz(victim, 1, 300); bump('self');
   showMsg('You ripped your own arm off. Press B/Y, R on desktop, or step on the green pad to heal.', 5);
 }
-function ripOwnHead(holder) {
+function ripOwnHead(holder, byMonster) {
   if (!self.head) return;
   self.head = false; self.deadT = 4.5;
   const g = monkeHead(PFURM); const cap = stump(.1, true); cap.position.y = -.16; cap.rotation.x = Math.PI; g.add(cap);
@@ -2653,8 +2751,9 @@ function ripOwnHead(holder) {
   screenSplat(1); setTimeout(() => screenSplat(1), 200);
   blood(HEAD.clone().add(new V3(0, .3, 0)), new V3(0, 1, 0), 160, 3.5, 2); splatSound(1, null, 450); scream(1, null, .6);
   emitters.push({ fn: () => HEAD.clone().add(new V3(0, .25, 0)), dirFn: () => new V3(0, 1, 0), until: now + 4.5, rate: 2, self: true });
-  redSphere.visible = true; buzz(hands.left, 1, 500); buzz(hands.right, 1, 500); bump('self');
-  showMsg('YOU RIPPED YOUR OWN HEAD OFF', 4.5); quest('selfHead');
+  redSphere.visible = true; buzz(hands.left, 1, 500); buzz(hands.right, 1, 500);
+  if (byMonster) return;
+  bump('self'); showMsg('YOU RIPPED YOUR OWN HEAD OFF', 4.5); quest('selfHead');
 }
 // ---------- tearing yourself apart: everything you can do to a monke, you can do to you ----------
 const _sfw = new V3();
@@ -2758,6 +2857,7 @@ function teleport(to, yaw) {
   portalCd = now + 1.5;
 }
 function respawn() {
+  if (chase.died && mode !== 'menu') { chase.died = false; heal(true); teleport(SECB_SPAWN, 0); showMsg('Back at the Section B checkpoint. Try again?', 3); return; }
   if (zoneKey(HEAD.x) === 'pit' && mode !== 'menu') {
     if (self.monster && !self.head) setMonster(false, true);
     heal(true); teleport(self.monster ? PIT_MON_SPAWN : PIT_SPAWN, self.monster ? Math.PI : 0);
@@ -3548,12 +3648,12 @@ let lightPool = null, zoneLightSrc = [];
 function updateZoneLights() {
   if (!lightPool) {
     scene.traverse(o => { if (o.isPointLight) zoneLightSrc.push(o); });
-    for (const L of zoneLightSrc) { L.parent.remove(L); L.userData.zones = [zoneKey(L.position.x)]; }
+    for (const L of zoneLightSrc) { L.parent.remove(L); const k = zoneKey(L.position.x), p = L.position; L.userData.zones = k !== 'lobby' ? [k] : p.z > -30.6 ? ['lobby'] : Math.abs(p.x - 12) < 1 && Math.abs(p.z + 36.5) < 1 && p.y > 0 ? ['secB', 'lobby', 'bsmt'] : p.y < -1 ? ['bsmt'] : ['secB']; }
     const per = {}; for (const L of zoneLightSrc) for (const k of L.userData.zones) per[k] = (per[k] || 0) + 1;
     lightPool = []; for (let i = 0; i < Math.max(1, ...Object.values(per)); i++) { const P = new THREE.PointLight(0, 0, 1); P.position.set(0, -500, 0); scene.add(P); lightPool.push(P); }
     lightPool.zone = null;
   }
-  const z = zoneKey(HEAD.x), lz = z;
+  const z = zoneKey(HEAD.x), lz = z === 'lobby' && HEAD.z < -30.6 ? (HEAD.y < -1.2 ? 'bsmt' : 'secB') : z;
   if (lz !== lightPool.zone) { lightPool.zone = lz; for (const o of zoneOnly) o.visible = o.userData.zone === z;
     camera.far = z === 'jungle' ? 44 : z === 'caves' ? 40 : z === 'snow' ? 52 : z === 'hospital' ? 38 : z === 'carnival' ? 55 : 70; camera.updateProjectionMatrix(); /* thick fog: nothing past this can be seen anyway */ const ls = zoneLightSrc.filter(L => L.userData.zones.includes(lz)); lightPool.forEach((P, i) => { P.userData.src = ls[i] || null; if (!ls[i]) { P.intensity = 0; P.position.set(0, -500, 0); } }); }
   for (const P of lightPool) { const L = P.userData.src; if (!L) continue; P.position.copy(L.position); P.color.copy(L.color); P.intensity = L.intensity; P.distance = L.distance; P.decay = L.decay; }
@@ -3572,7 +3672,7 @@ function loop() {
     checkZones();
   } else camera.getWorldPosition(HEAD);
   rig.userData.sky.position.copy(HEAD);
-  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updatePanels(dt); updateMapMenu(); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateMusic(dt);
+  updatePond(dt); updateNPCs(dt); updateRemotes(dt); updateVoice(); updateWristMenu(dt); updatePanels(dt); updateMapMenu(); updateSaw(dt); updatePreview(dt); updateMining(dt); updateGrotto(); sendPresence(dt); updatePit(dt); updateContacts(dt); updateDebris(dt); updateEmitters(dt); updateCleanup(dt); updateRopes(dt); updateBlood(dt); updatePools(dt); updateRunners(dt); updateScreen(dt); updateFlicker(); updateHaunt(dt); updateChase(dt); updateMusic(dt);
   if (zoneKey(HEAD.x) === 'jungle') updateFireflies(); else if (zoneKey(HEAD.x) === 'snow') updateSnow(dt); else if (zoneKey(HEAD.x) === 'carnival') updateCarnival(dt);
   if (msgPlane.visible && now > msgUntil) msgPlane.visible = false;
   if (Math.floor(now * 12) !== Math.floor((now - dt) * 12)) for (const p of portals) drawPortal(p, now);
@@ -4610,7 +4710,7 @@ function buildMallSigns() {
 }
 let built = false;
 function buildQuestBoard() { questSign = sign(1024, 1024, 3.3, new V3(-5.6, 2.45, 16.28), 0, drawQuestBoard); }
-const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); sign(512, 96, 5, carnival.archAt, Math.PI, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd27a'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('★ FUN FAIR ★', w / 2, 68); }); for (const p of portals) drawPortal(p, 0); };
+const build = () => { if (built) return; built = true; buildSigns(); buildMallSigns(); buildQuestBoard(); buildShopTags(); buildHospSigns(); buildHaunt(); buildSecBSigns(); sign(512, 96, 5, carnival.archAt, Math.PI, (g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd27a'; g.font = '800 58px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText('★ FUN FAIR ★', w / 2, 68); }); for (const p of portals) drawPortal(p, 0); };
 if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('80px "Rubik Wet Paint"'), document.fonts.load('600 40px Rubik'), document.fonts.load('800 40px Rubik')]).then(build, build);
 setTimeout(build, 2500);
 
@@ -4753,6 +4853,177 @@ function buildHaunt() {
   bloodWriting('GET OUT', 3.4, new V3(HX + 17.97, 2.1, 0), -Math.PI / 2, 110);
   bloodWriting("DON'T LOOK AT IT", 3.2, new V3(HX + 12.14, 2.2, -6), Math.PI / 2);
   bloodWriting('WE SEE YOU', 3, new V3(HX - 9, 2.4, 9.97), Math.PI);
+}
+
+// ---------- SECTION B: the run. Step into the lanes and the cage opens. Get to the green EXIT before they catch you. ----------
+const CHASE_PATH = [[24, -45.25], [-24, -45.25], [-24, -50.75], [24, -50.75], [24, -56.25], [-24, -56.25], [-24, -61.75], [27.5, -61.75]].map(([x, z]) => new V3(x, 0, z));
+const CHASE_CUM = [0]; for (let i = 1; i < CHASE_PATH.length; i++) CHASE_CUM.push(CHASE_CUM[i - 1] + CHASE_PATH[i].distanceTo(CHASE_PATH[i - 1]));
+const CHASE_END = CHASE_CUM[CHASE_CUM.length - 1];
+function pathAt(s, out, dir) {
+  s = clamp(s, 0, CHASE_END); let i = 1; while (i < CHASE_PATH.length - 1 && CHASE_CUM[i] < s) i++;
+  const a = CHASE_PATH[i - 1], b = CHASE_PATH[i], t = (s - CHASE_CUM[i - 1]) / Math.max(1e-6, CHASE_CUM[i] - CHASE_CUM[i - 1]);
+  if (dir) dir.copy(b).sub(a).normalize();
+  return out.lerpVectors(a, b, t);
+}
+function pathProject(p) {
+  let best = 1e9, bs = 0;
+  for (let i = 1; i < CHASE_PATH.length; i++) {
+    const a = CHASE_PATH[i - 1], b = CHASE_PATH[i], abx = b.x - a.x, abz = b.z - a.z, L2 = abx * abx + abz * abz;
+    const t = clamp(((p.x - a.x) * abx + (p.z - a.z) * abz) / L2, 0, 1), x = a.x + abx * t, z = a.z + abz * t, d = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (d < best) { best = d; bs = CHASE_CUM[i - 1] + t * Math.sqrt(L2); }
+  }
+  return bs;
+}
+const inLanes = p => p.x > -26 && p.x < 26 && p.z < -42.75 && p.z > -64.25 && p.y > -1 && p.y < 5;
+const inSecB = p => zoneKey(p.x) === 'lobby' && p.z < -30.6;
+// the monsters: tall, hunched, long-armed, red-eyed
+function makeStalker() {
+  const g = new THREE.Group(), furM = furLam(0x150e0e), red = glowM(0xff1608);
+  const limb = (r, len) => { const p = new THREE.Group(), m = new THREE.Mesh(new THREE.CylinderGeometry(r * .7, r, len, 6), furM); m.position.y = -len / 2; p.add(m); return p; };
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), furM); body.scale.set(.34, .52, .26); body.position.set(0, 1.55, .08); body.rotation.x = .55; g.add(body);
+  const legs = [], arms = [];
+  for (const s of [-1, 1]) {
+    const L = limb(.085, 1.12); L.position.set(s * .17, 1.12, 0); g.add(L); legs.push(L);
+    const A = limb(.065, 1.55); A.position.set(s * .36, 1.9, .2); g.add(A); arms.push(A);
+    for (let k = -1; k <= 1; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.018, .16, 4), boneM); c.position.set(k * .035, -1.6, .03); c.rotation.x = Math.PI - .3; A.add(c); }
+  }
+  const head = monkeHead(furM); head.scale.setScalar(.9); head.position.set(0, 2.08, .45); head.rotation.x = .35; g.add(head);
+  head.traverse(o => { if (o.material === eyeM) o.material = red; else if (o.material === darkM && o.geometry === G.pupils) o.visible = false; });
+  head.userData.mouth.scale.y = 1.3;
+  g.userData = { legs, arms, head, ph: R(0, 6) };
+  g.visible = false; scene.add(g); return g;
+}
+const chase = { on: false, t: 0, gateT: 0, gateY: 0, mons: [makeStalker(), makeStalker()].map((g, i) => ({ g, s: 0, off: i ? .7 : -.7, lag: i * 1.6 })), died: false, afterT: 0, stepT: 0, growlT: 0, siren: null, best: 0 };
+try { chase.best = +localStorage.getItem('ripmonke.bestRun') || 0; } catch (e) { }
+let bestSign = null;
+const _cp = new V3(), _cd = new V3();
+function siren(on) {
+  if (!AC) return;
+  if (!chase.siren) {
+    const o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain();
+    o.type = 'square'; o.frequency.value = 620; lfo.frequency.value = .9; lg.gain.value = 180; lfo.connect(lg).connect(o.frequency);
+    const fl = AC.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1400; g.gain.value = 0;
+    o.connect(fl).connect(g).connect(AC.destination); o.start(); lfo.start(); chase.siren = g;
+  }
+  chase.siren.gain.setTargetAtTime(on ? .028 : 0, AC.currentTime, on ? .2 : .4);
+}
+function startChase() {
+  chase.on = true; chase.t = 0; chase.gateT = 1.8; chase.stepT = 0; chase.growlT = 1;
+  for (const m of chase.mons) { m.s = -m.lag; m.g.visible = true; pathAt(0, m.g.position); m.g.position.x += 1.5; }
+  siren(true); hospSound.slam(new V3(21.4, 1, -45.25)); showMsg('RUN! Get to the green EXIT at the far end. Don\'t let them catch you.', 3.5);
+}
+function stopChase() {
+  chase.on = false; siren(false);
+  for (const m of chase.mons) m.g.visible = false;
+}
+function caught(m) {
+  chase.on = false; siren(false); chase.died = true; chase.afterT = 3.5;
+  _cd.copy(m.g.position).sub(HEAD); _cd.y = 0; _cd.normalize();
+  m.g.rotation.y = Math.atan2(-_cd.x, -_cd.z);
+  const dm = dummyHand(HEAD.clone().addScaledVector(_cd, .3));
+  ripOwnHead(dm, true); dropFromDummies([dm], m.g.position);
+  hospSound.sting(); scream(1, m.g.position, .45);
+  showMsg('THEY GOT YOU.', 4);
+}
+function escaped() {
+  const t = chase.t, best = !chase.best || t < chase.best;
+  if (best) { chase.best = t; try { localStorage.setItem('ripmonke.bestRun', t.toFixed(1)); } catch (e) { } }
+  stopChase(); addCoins(75, true); quest('escapes'); bestSign && bestSign.redraw();
+  showMsg(`YOU ESCAPED in ${t.toFixed(1)} s! +75 coins. ` + (best ? 'NEW BEST TIME!' : `Your best: ${chase.best.toFixed(1)} s.`), 5);
+}
+function updateChase(dt) {
+  const here = mode !== 'menu' && inSecB(HEAD);
+  // lights: a slow pulse, fast red flashing while they're after you
+  for (let i = 0; i < chaseLights.length; i++) chaseLights[i].intensity = chase.on ? (Math.sin(now * 9 + i) > 0 ? 1.9 : .35) : 1.1 + Math.sin(now * 1.3 + i) * .2;
+  chaseGate.position.y += ((chase.on && chase.gateT < 1.2 ? 3.3 : 0) - chaseGate.position.y) * Math.min(1, dt * 3);
+  if (!chase.on) {
+    if (chase.afterT > 0) {   // they stand over you for a moment, then they're gone
+      chase.afterT -= dt;
+      for (const m of chase.mons) if (m.g.visible) { const u = m.g.userData; u.arms.forEach((a, i) => a.rotation.x = -1.5 + Math.sin(now * 14 + i * 2) * .5); }
+      if (chase.afterT <= 0) for (const m of chase.mons) m.g.visible = false;
+    }
+    if (here && self.head && inLanes(HEAD) && !chase.died) startChase();
+    updateBasement(dt, here);
+    return;
+  }
+  chase.t += dt;
+  if (!here || !self.head) { stopChase(); return; }
+  if (HEAD.z > -42.6 && HEAD.x < 26.3) { stopChase(); showMsg('You ran back. They crawled back into their cage.', 3); return; }
+  if (HEAD.x > 26.4 && HEAD.z < -55) { escaped(); return; }
+  if (chase.gateT > 0) { chase.gateT -= dt; if (chase.gateT < 1.2 && chase.gateT + dt >= 1.2) { hospSound.slam(chaseGate.position); scream(.9, new V3(23, 1.5, -45.25), .5); } }
+  const ps = pathProject(HEAD), v = Math.min(3.5, 2.7 + chase.t * .025);
+  let near = null, nd = 1e9;
+  for (const m of chase.mons) {
+    const go = chase.gateT <= 0;
+    if (go) m.s = Math.min(m.s + v * dt, ps);
+    pathAt(Math.max(0, m.s), _cp, _cd);
+    const tx = _cp.x - _cd.z * m.off, tz = _cp.z + _cd.x * m.off;
+    const moved = Math.hypot(tx - m.g.position.x, tz - m.g.position.z);
+    m.g.position.x += (tx - m.g.position.x) * Math.min(1, dt * 8); m.g.position.z += (tz - m.g.position.z) * Math.min(1, dt * 8); m.g.position.y = 0;
+    // face the way it runs, or you when it's close
+    _cp.set(HEAD.x - m.g.position.x, 0, HEAD.z - m.g.position.z); const d = _cp.length();
+    const look = d < 4 ? _cp : _cd; m.g.rotation.y = Math.atan2(look.x, look.z);
+    // a loping run: long legs, arms reaching out in front
+    const u = m.g.userData; u.ph += dt * (go ? v * 2.6 : 1);
+    u.legs.forEach((L, i) => L.rotation.x = go ? Math.sin(u.ph + i * Math.PI) * .75 : 0);
+    u.arms.forEach((A, i) => A.rotation.x = go ? -1.25 + Math.sin(u.ph + i * Math.PI + Math.PI) * .35 : -.2 + Math.sin(now * 3 + i) * .1);
+    u.head.rotation.z = Math.sin(u.ph * .5) * .15;
+    if (d < nd) { nd = d; near = m; }
+    if (go && d < 1.25 && HEAD.y < 3.2 && Math.abs(ps - m.s) < 1.6) { caught(m); return; }
+    void moved;
+  }
+  // footsteps and growls
+  if (chase.gateT <= 0 && near) {
+    chase.stepT -= dt; if (chase.stepT <= 0) { chase.stepT = 2.4; hospSound.steps(near.g.position); }
+    chase.growlT -= dt; if (chase.growlT <= 0) { chase.growlT = R(2.5, 5); scream(clamp(1.2 - nd / 20, .25, .9), near.g.position, R(.35, .5)); }
+    if (nd < 5 && Math.random() < dt * 2) buzz(hands.left, .3, 40), buzz(hands.right, .3, 40);
+  }
+}
+// the basement: something behind the chained door wants out
+const bsmt = { bangT: 6 };
+function updateBasement(dt, here) {
+  if (!here || HEAD.y > -1.5) return;
+  bsmt.bangT -= dt;
+  if (bsmt.bangT <= 0) {
+    const door = new V3(4, BASE_Y + 1.5, -49.6), d = door.distanceTo(HEAD);
+    bsmt.bangT = d < 10 ? R(4, 9) : R(9, 16);
+    hospSound.slam(door); if (Math.random() < .4) setTimeout(() => hospSound.slam(door), 380);
+    if (d < 6 && Math.random() < .35) { hospSound.whisper(door); }
+  }
+}
+// bones and a body left in the cages
+{
+  const BY = BASE_Y;
+  for (const [x, z, r] of [[10.6, -48.6, .4], [11.5, -48, 1.9], [15.3, -48.8, 2.8]]) { const b = longBone(.4, .03, true); b.position.set(x, BY + .04, z); b.rotation.set(Math.PI / 2, 0, r); scene.add(b); }
+  const rib = ribBone(.16, 3.6); rib.position.set(14.8, BY + .08, -48.2); rib.rotation.x = -1.2; scene.add(rib);
+  const hd = monkeHead(furMs[1]); hd.scale.setScalar(NS); hd.position.set(10.9, BY + .14, -48); hd.rotation.set(1.2, .6, 0); scene.add(hd);
+  _n.set(0, 1, 0); splat(new V3(11, BY, -48.3), _n, .6); splat(new V3(15, BY, -48.4), _n, .5);
+}
+function buildSecBSigns() {
+  const title = (g, w, t, y, size, col) => { g.fillStyle = col; g.font = `800 ${size}px Rubik, sans-serif`; g.textAlign = 'center'; g.fillText(t, w / 2, y); };
+  sign(512, 380, 2.6, new V3(14.3, 2.3, -29.97), 0, (g, w, h) => {
+    metalBoard(g, w, h); title(g, w, 'SECTION B', 92, 66, '#ff3a2a');
+    g.fillStyle = '#efe6d2'; g.font = '600 32px Rubik, sans-serif'; g.textAlign = 'center';
+    g.fillText('← through here', w / 2, 160); g.fillText('The monster run', w / 2, 230); g.fillText('and the basement', w / 2, 278);
+  });
+  sign(1024, 520, 4, new V3(11, 2.35, -42.23), 0, (g, w, h) => {
+    metalBoard(g, w, h); title(g, w, '⚠ RUN ⚠', 110, 100, '#ff3a2a');
+    g.fillStyle = '#efe6d2'; g.font = '600 38px Rubik, sans-serif'; g.textAlign = 'left';
+    wrapText(g, 'Step through the doorway on the right and the cage opens. They come fast. Follow the red lights through all four corridors to the green EXIT at the far end. If they catch you, they take your head.', 56, 190, w - 112, 48);
+  });
+  sign(512, 160, 1.6, new V3(2.03, 2.6, -36.5), Math.PI / 2, (g, w, h) => { metalBoard(g, w, h); title(g, w, 'BASEMENT ↓', 102, 60, '#ffb347'); });
+  sign(512, 160, 1.8, new V3(25.98, 3.6, -61.75), -Math.PI / 2, (g, w, h) => { g.fillStyle = '#062a12'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5dff9a'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); title(g, w, 'EXIT', 108, 86, '#7aff9a'); });
+  bestSign = sign(1024, 520, 3.2, new V3(35.98, 2.3, -59.5), -Math.PI / 2, (g, w, h) => {
+    metalBoard(g, w, h); title(g, w, 'YOU MADE IT', 110, 84, '#5dff9a');
+    g.fillStyle = '#efe6d2'; g.font = '600 40px Rubik, sans-serif'; g.textAlign = 'center';
+    g.fillText(chase.best ? `Your best time: ${chase.best.toFixed(1)} s` : 'Escape to set a best time', w / 2, 220);
+    g.fillText('Each escape pays 75 coins.', w / 2, 290);
+    g.fillText('The corridor behind you leads back.', w / 2, 360);
+  });
+  bloodWriting('THEY CAME FROM DOWN HERE', 4.4, new V3(10, BASE_Y + 3.1, -31.27), Math.PI);
+  bloodWriting('DO NOT OPEN', 2.8, new V3(4, BASE_Y + 3.45, -49.73), 0, 110);
+  bloodWriting('RUN', 2.2, new V3(-25.98, 2.2, -50.75), Math.PI / 2, 120);
+  bloodWriting('FASTER', 2.6, new V3(25.98, 2.2, -56.25), -Math.PI / 2, 110);
 }
 
 // ---------- the chainsaw ----------
