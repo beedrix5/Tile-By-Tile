@@ -116,7 +116,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
           <li>Rewards: quests and kills earn coins, and many quests unlock a hat, fur colour or hands. Spend them in the lobby's SHOP, down the corridor on the left: grab an item to buy it, wear it, or take it off. The statue at the back shows your look.</li>
           <li>The computer in the start room: poke its screen to change your fur colour, set the name other players see over your head, or join a room with a code.</li>
           <li>Maps: there are 9, plus Be the Monster: the jungle, caves, mall, butcher's meat plant, hospital, snowy forest, carnival, city rooftops and desert canyon. Open the map menu and pick one. Each map has a portal back to the lobby. The hospital is the scary one: the lights don't stay on, and something tall watches you from the doorways.</li>
-          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Press ADOPT on the stand to take it home (hold your hand to the glass first, if you like: it comes over to say hi). Then it follows you. Talk to it: in VR, look at it and speak, or use the board beside it; on desktop, press N. It answers yes or no with its head, dances if it wants to, and squeaks. The more you talk to it, the more it trusts you and the more its personality grows. There are 8, each with its own colour and personality.</li>
+          <li>Miniis: a baby monke waits, scared, in a glass dome in the SHOP. Press ADOPT on the stand to take it home (hold your hand to the glass first, if you like: it comes over to say hi). Grab it to hold it, and let go by your shoulder to put it there; throw it and it lands fine. On desktop, look at it and hold left click to pick it up, and press B to put it on your shoulder or back down. Ask it yes or no questions out loud or on its board (desktop: N): it guesses, nodding or shaking its head. Ask it to dance and it might. When it meets another player's minii, they chatter, wave and dance together. The more you talk to it, the more it trusts you.</li>
           <li>Section B: go through the door under the catwalk in the main hall. Step into the red corridors and the cage opens: run through all four to the green EXIT before the monsters catch you. Each escape pays 75 coins, and your best time goes on the board. Stairs in the checkpoint room go down to the basement.</li>
           <li>Mining: in the caves, take a pickaxe and a bag from the STORAGE locker by the entrance. Reach over your shoulder and let go of the bag to wear it. Break silver and gold rocks, then grab the ore and drop it over your shoulder into the bag. Sell it at the ore machine and buy better pickaxes and bigger bags there.</li>
           <li>The flooded passage: in the caves, dive into the pool by the right wall and swim through the tunnel to the Drowned Grotto, full of gold. You need 4 quests done.</li>
@@ -2898,6 +2898,7 @@ function tryGrab(h, desk) {
   const o = other(h);
   if (desk && o.held && o.held.type === 'debris' && o.held.d.saw) { h.held = { type: 'rev' }; return; }
   if (desk && o.held && o.held.type === 'debris' && o.held.d.pick && !atLocker()) { deskSwing(o); return; }
+  if (grabMinii(h, desk)) return;
   if (!desk) {
     if (self.head && h.pos.distanceTo(HEAD) < .25 * self.S) { h.held = { type: 'selfHead', start: h.pos.distanceTo(HEAD) }; buzz(h, .4, 40); return; }
     if (o.intact && !o.grip && !o.touching && distToSeg(h.pos, shoulder(o, new V3()), o.pos) < .1 * self.S) { h.held = { type: 'selfArm', o, start: h.pos.distanceTo(o.pos) }; buzz(h, .4, 40); return; }
@@ -2950,6 +2951,7 @@ function tryGrab(h, desk) {
 }
 function releaseHeld(h, quiet) {
   const H = h.held; if (!H) return; h.held = null;
+  if (H.type === 'minii') { releaseMinii(h); return; }
   const fwd = new V3(); camera.getWorldDirection(fwd);
   if (H.type === 'debris') {
     const d = H.d; d.held = null; d.rest = false;
@@ -3064,6 +3066,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN' && mode === 'desk' && $('#netMenu').hidden && $('#mapMenu').hidden) { e.preventDefault(); if ($('#miniiBox').hidden) openMiniiBox(); else closeMiniiBox(); return; }
   keys[e.code] = true;
   if (mode !== 'desk') return;
+  if (e.code === 'KeyB' && minii.pet) { const m = minii.pet; if (m.mode === 'shoulder') offShoulder(m); else if (m.mode === 'held' && m.hold) { const h = m.hold; h.held = null; m.hold = null; toShoulder(m, 1); } else if (m.pos.distanceTo(HEAD) < 3.5) toShoulder(m, 1); else showMsg('Your minii is too far away.', 2); }
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyQ') questSummary();
   if (e.code === 'KeyE') { const h = hands.left.intact ? hands.left : hands.right; if (h.intact && !(h.wipeT > 0)) { h.wipeT = .9; h.wipePt = null; } }
@@ -3772,7 +3775,7 @@ function readPresence(rp, p) {
   const hat = typeof p.ht === 'string' && itemById(p.ht) && itemById(p.ht).kind === 'hat' ? p.ht : '';
   dressRemote(rp, hat, okHex(p.fc) ? p.fc : -1, okHex(p.gc) ? p.gc : 0x3b3330);
   setTag(rp, typeof p.nm === 'string' ? cleanName(p.nm) : '');
-  rp.miId = typeof p.mi === 'string' && miniiById(p.mi) ? p.mi : ''; rp.miAct = typeof p.ma === 'string' ? p.ma : '';
+  rp.miId = typeof p.mi === 'string' && miniiById(p.mi) ? p.mi : ''; rp.miAct = typeof p.ma === 'string' ? p.ma : ''; rp.miPlace = Number.isInteger(p.mp) && p.mp >= 0 && p.mp <= 4 ? p.mp : 0;
   for (const [k, side] of [['l', 'left'], ['r', 'right']]) {
     const h = rp.hands[side], a = p[k];
     h.on = ok(a);
@@ -3826,7 +3829,7 @@ function sendPresence(dt) {
   const hp = h => h.intact && (mode !== 'vr' || h.gripObj) ? [r3(h.pos.x), r3(h.pos.y), r3(h.pos.z), r3(h.quat.x), r3(h.quat.y), r3(h.quat.z), r3(h.quat.w), r3(h.curl), r3(h.gore)] : 0;
   net.room.presence({
     h: [r3(HEAD.x), r3(HEAD.y), r3(HEAD.z), r3(HEADQ.x), r3(HEADQ.y), r3(HEADQ.z), r3(HEADQ.w)],
-    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName, mi: minii.pet ? minii.pet.def.id : '', ma: minii.pet && minii.pet.act && minii.pet.act !== 'hide' ? minii.pet.act : '',
+    l: hp(hands.left), r: hp(hands.right), hd: self.head ? 1 : 0, c: net.color, m: self.monster && self.head ? 1 : 0, ht: shop.hat || '', fc: shop.fur || shop.col != null ? furHex() : -1, gc: gloveHex(), nm: myName, mi: minii.pet ? minii.pet.def.id : '', ma: minii.pet && minii.pet.act && minii.pet.act !== 'hide' ? minii.pet.act : '', mp: !minii.pet ? 0 : minii.pet.mode === 'shoulder' ? (minii.pet.side < 0 ? 1 : 2) : minii.pet.mode === 'held' ? (minii.pet.hold === hands.left ? 3 : 4) : 0,
   }).catch(() => { });
 }
 function netEmit(topic, data) { if (net.room && net.room.connected()) net.room.emit(topic, data).catch(() => { }); }
@@ -5721,7 +5724,7 @@ function miniiThink(m, text) {
   const noise = hash01(q.trim() + m.def.id + Math.floor(bond * 10)), mood = m.mood;
   if (!q.trim()) return null;
   // a shy minii that hardly knows you sometimes just hides instead of answering
-  if (bond < .12 && Math.random() < (1 - bond / .12) * (1 - P.brave) * .5 && !/\b(hi|hello|hey)\b/.test(q)) return { act: 'shy' };
+  if (bond < .12 && Math.random() < (1 - bond / .12) * (1 - P.brave) * .3 && !/\b(hi|hello|hey)\b/.test(q)) return { act: 'shy' };
   if (wantsDance) { const will = P.dance * .7 + mood * .3 + bond * .25 + (noise - .5) * .3 - P.sleepy * .15; return will > .55 ? { act: 'dance', topic: 'dance' } : { act: 'refuse', topic: 'dance' }; }
   if (/\b(follow|come here|come on|come with|with me|let s go|lets go)\b/.test(q)) return { act: 'follow' };
   if (/\b(stay|wait here|wait|sit|stop following)\b/.test(q)) return P.grumpy > .8 && mood < .5 ? { act: 'no' } : { act: 'stay' };
@@ -5733,11 +5736,11 @@ function miniiThink(m, text) {
   // a yes or no question: score it by topic and personality
   let p = null, topic = '';
   for (const [k, re, fn] of TOPICS) if (re.test(q)) { p = fn(P, mood, bond); topic = k; break; }
-  if (p === null) { if (!asking) return { act: 'listen' }; p = noise * .7 + (P.friendly * .5 + bond * .5) * .3; }
-  if (/\b(not|never)\b/.test(q)) p = 1 - p;
-  p += (noise - .5) * .18;
-  if (Math.abs(p - .5) < .05) return { act: 'shrug', topic };
-  return { act: p > .5 ? 'yes' : 'no', topic };
+  if (p === null) { if (!asking) return { act: 'listen' }; p = .5; }
+  // it doesn't really know: it guesses, leaning a little toward what it's like
+  const g = .5 + (p - .5) * .3 + (Math.random() - .5);
+  if (Math.random() < .08) return { act: 'shrug', topic };
+  return { act: g > .5 ? 'yes' : 'no', topic };
 }
 // when the words can't be made out (no speech recognition), it still hears your voice and answers how it feels
 function miniiThinkWordless(m) {
@@ -5851,6 +5854,7 @@ function showHeard(t) { const el = $('#mbHeard'); if (el) el.textContent = 'You 
 function earsWanted() {
   const m = minii.pet; if (!m || !ears.on || mode === 'menu') return false;
   if (mode === 'desk' && !$('#miniiBox').hidden) return true;
+  if (m.mode === 'shoulder' || m.mode === 'held') return true;
   const dx = m.pos.x - HEAD.x, dz = m.pos.z - HEAD.z, d = Math.hypot(dx, dz); if (d > 3) return false;
   _mv.set(0, 0, -1).applyQuaternion(HEADQ); return _mv.dot(_mw.set(dx, m.pos.y + .3 - HEAD.y, dz).normalize()) > .5;
 }
@@ -5895,6 +5899,9 @@ function animMinii(m, dt, moving, speed) {
     case 'hop': M.body.position.y = Math.abs(Math.sin(m.actT * 9)) * .7 * k; for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-2.8, 0, .4 * a.userData.s)); a.quaternion.slerp(_mq, .3); } break;
     case 'spin': M.body.rotation.y = u * Math.PI * 2; M.body.position.y = k * .25; break;
     case 'wave': { const a = M.arms[1]; _mq.setFromEuler(new THREE.Euler(-2.6, 0, -.5 + Math.sin(m.actT * 14) * .5)); a.quaternion.slerp(_mq, .35); M.head.rotation.z = .15; break; }
+    case 'chatter': M.head.rotation.x = Math.sin(m.actT * 11) * .22; M.head.rotation.z = Math.sin(m.actT * 3) * .25; M.body.position.y = Math.abs(Math.sin(m.actT * 11)) * .05;
+      if (Math.floor(m.actT / .3) !== Math.floor((m.actT - dt) / .3) && Math.random() < .8) squeak(m, R(.9, 1.5), m.pos);
+      for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-1.2 + Math.sin(m.actT * 7 + a.userData.s) * .5, 0, .3 * a.userData.s)); a.quaternion.slerp(_mq, .3); } break;
     case 'hide': for (const a of M.arms) { _mq.setFromEuler(new THREE.Euler(-2.5, 0, -.55 * a.userData.s)); a.quaternion.slerp(_mq, .4); } M.head.rotation.x = .35; M.body.position.y = Math.sin(t * 40) * .01; break;
     case 'dance': {
       const b = m.actT * 7;   // about 135 bpm
@@ -5907,10 +5914,92 @@ function animMinii(m, dt, moving, speed) {
   }
   if (m.actT >= m.actDur) { m.act = null; if (m.stay === false && m.P.grumpy > .8 && Math.random() < .2) squeak(m, 'hmph', m.pos); }
 }
+// ---- holding it, and its place on your shoulder
+const _sh = new V3(), _sr = new V3();
+function miniiCenter(m, out) { return out.set(m.pos.x, m.pos.y + .16, m.pos.z); }
+function grabMinii(h, desk) {
+  const m = minii.pet; if (!m || m.hold || mode === 'menu') return false;
+  miniiCenter(m, _sh);
+  if (desk) {
+    const ro = HEAD, rd = _sr.set(0, 0, -1).applyQuaternion(HEADQ), t = _sh.clone().sub(ro).dot(rd);
+    if (t < .1 || t > 2.3 || ro.clone().addScaledVector(rd, t).distanceTo(_sh) > .26) return false;
+  } else if (h.pos.distanceTo(_sh) > .17) return false;
+  h.held = { type: 'minii' }; m.hold = h; m.mode = 'held'; m.act = null; m.stay = false;
+  buzz(h, .5, 50); squeak(m, m.P.brave < .4 && mData(m.def.id).bond < .12 ? 'scared' : 'happy', m.pos);
+  return true;
+}
+function shoulderPt(s, out) {   // just above your shoulder, a little back
+  const r = _sr.set(1, 0, 0).applyQuaternion(HEADQ); r.y = 0; r.normalize();
+  const f = selfFwd();
+  const desk = mode === 'desk';   // on desktop it sits a little forward, so you can see it at the edge of the screen
+  if (desk) { const cr = _sr.set(1, 0, 0).applyQuaternion(HEADQ), cu = new V3(0, 1, 0).applyQuaternion(HEADQ), cf = new V3(0, 0, -1).applyQuaternion(HEADQ); return out.copy(HEAD).addScaledVector(cr, .36).addScaledVector(cu, -.2).addScaledVector(cf, .6); }   // bottom corner of the screen
+  return out.copy(HEAD).addScaledVector(r, .2 * s * self.S).addScaledVector(f, -.03).add(new V3(0, -.2 * self.S, 0));
+}
+function releaseMinii(h) {
+  const m = minii.pet; if (!m) return; m.hold = null;
+  for (const s of [-1, 1]) if (mode === 'vr' && h.pos.distanceTo(shoulderPt(s, _sh)) < .24 * self.S || mode === 'desk' && keys.KeyB) { toShoulder(m, s); return; }
+  // let go: it drops, or flies if you threw it (nothing hurts it)
+  m.mode = 'air'; m.vel = (m.vel || new V3()).copy(h.vel); if (m.vel.length() > 7) m.vel.setLength(7);
+  if (mode === 'desk') { const f = selfFwd(); m.vel.set(f.x * 1.2, 1, f.z * 1.2); }
+  if (m.vel.length() > 2.5) squeak(m, 'scared', m.pos);
+}
+function toShoulder(m, s) { m.mode = 'shoulder'; m.side = s; m.act = null; squeak(m, 'happy', m.pos); miniiBoard && (miniiBoard.dirty = true); }
+function offShoulder(m) { m.M.g.scale.setScalar(MINII_S); m.mode = 'ground'; placeNear(m, HEAD); squeak(m, 'yes', m.pos); }
+// ---- meeting other players' miniis
+function nearbyMinii(m, r) {
+  let best = null, bd = r;
+  for (const rp of allRemotes()) { const o = rp.pet; if (!o || !rp.alive) continue; const d = o.pos.distanceTo(m.pos); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function socialize(m, dt) {
+  m.socialT = (m.socialT ?? R(2, 4)) - dt;
+  if (m.socialT > 0 || m.act) return;
+  const o = nearbyMinii(m, 1.8); if (!o) { m.socialT = 1.5; return; }
+  m.socialT = R(4, 9); m.friend = o;
+  const P = m.P, pick = Math.random();
+  const act = o.act === 'dance' && P.dance > .35 ? 'dance' : pick < .35 ? 'chatter' : pick < .55 ? 'wave' : pick < .75 ? 'hop' : P.dance > .5 ? 'dance' : 'chatter';
+  doAct(m, act, act === 'dance' ? 4 : act === 'chatter' ? 2.4 : 1.6);
+  if (act !== 'chatter') squeak(m, 'happy', m.pos);
+  o.seenFriends = (o.seenFriends || 0) + 1;
+}
 function updatePet(dt) {
   const m = minii.pet; if (!m) return;
   const vis = mode !== 'menu'; m.M.g.visible = vis; if (!vis) return;
   m.mood += (.6 - m.mood) * dt * .01;
+  m.mode = m.mode || 'ground';
+  if (m.friend && (!m.act || m.friend.pos.distanceTo(m.pos) > 3)) m.friend = null;
+  if (m.mode === 'held') {
+    const h = m.hold; if (!h || h.held?.type !== 'minii' || !h.intact) { m.hold = null; m.mode = 'air'; m.vel = new V3(); }
+    else {
+      // dangling from your hand, wriggling, looking at you
+      m.pos.set(h.pos.x, h.pos.y - .2, h.pos.z); m.yaw = Math.atan2(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
+      m.M.g.rotation.y = m.yaw;
+      animMinii(m, dt, false, 0);
+      m.M.body.rotation.z = Math.sin(now * 5) * .12; m.M.head.rotation.x = -.35;
+      for (const a of m.M.arms) { _mq.setFromEuler(new THREE.Euler(-2.7 + Math.sin(now * 6 + a.userData.s) * .3, 0, .35 * a.userData.s)); a.quaternion.slerp(_mq, .3); }
+      return;
+    }
+  }
+  if (m.mode === 'shoulder') {
+    shoulderPt(m.side, m.pos); m.pos.y -= .04; m.M.g.scale.setScalar(mode === 'desk' ? MINII_S * .55 : MINII_S);
+    const f = selfFwd(); m.yaw = mode === 'desk' ? Math.atan2(HEAD.x - m.pos.x, HEAD.z - m.pos.z) + .5 : Math.atan2(f.x, f.z); m.M.g.rotation.y = m.yaw;
+    socialize(m, dt);
+    if (m.friend) { m.M.g.rotation.y = Math.atan2(m.friend.pos.x - m.pos.x, m.friend.pos.z - m.pos.z); }
+    animMinii(m, dt, false, 0);
+    if (!m.act) { m.M.body.position.y = Math.abs(Math.sin(now * 1.7)) * .02; m.M.head.rotation.y = Math.sin(now * .6) * (mode === 'desk' ? .35 : .7); m.M.head.rotation.x = mode === 'desk' ? -.1 : .05; }
+    for (const a of m.M.arms) if (!m.act) { _mq.setFromEuler(new THREE.Euler(-.5, 0, .5 * a.userData.s)); a.quaternion.slerp(_mq, .2); }   // holding on
+    return;
+  }
+  if (m.M.g.scale.x !== MINII_S) m.M.g.scale.setScalar(MINII_S);
+  if (m.mode === 'air') {
+    m.vel.y -= 9.8 * dt; m.pos.addScaledVector(m.vel, dt);
+    _mw.set(m.pos.x, m.pos.y + .18, m.pos.z); if (pushOut(_mw, .14, _sr)) { m.pos.x = _mw.x; m.pos.z = _mw.z; m.vel.multiplyScalar(.4); }
+    const gy = groundAt(m.pos.x, m.pos.z, m.pos.y + .3);
+    m.M.body.rotation.x += dt * 8; m.M.g.rotation.y += dt * 3;
+    if (m.pos.y <= gy && m.vel.y <= 0) { m.pos.y = gy; m.mode = 'ground'; m.vy = 0; m.M.body.rotation.set(0, 0, 0); doAct(m, 'hop', .9); squeak(m, m.vel.length() > 3 ? 'hmph' : 'yes', m.pos); }
+    if (m.pos.y < gy - 20) { m.mode = 'ground'; placeNear(m, HEAD); }
+    return;
+  }
   // where it wants to be: a little behind you and to the side
   const bond = mData(m.def.id).bond, off = bond < .12 ? 1.3 : .85, f = selfFwd(), tx = HEAD.x + f.x * off - f.z * .5, tz = HEAD.z + f.z * off + f.x * .5;
   const far = Math.hypot(HEAD.x - m.pos.x, HEAD.z - m.pos.z);
@@ -5921,7 +6010,9 @@ function updatePet(dt) {
     const dx = tx - m.pos.x, dz = tz - m.pos.z, d = Math.hypot(dx, dz);
     if (d > .35) { speed = Math.min(4.5, d * 2.6); moving = true; m.pos.x += dx / d * speed * dt; m.pos.z += dz / d * speed * dt; m.yaw = Math.atan2(dx, dz); }
   }
-  if (!moving) { const dx = HEAD.x - m.pos.x, dz = HEAD.z - m.pos.z; if (Math.hypot(dx, dz) > .2 && (!m.act || m.act === 'nod' || m.act === 'shake' || m.act === 'shrug' || m.act === 'wave' || m.act === 'hop')) m.yaw = Math.atan2(dx, dz); }
+  if (!moving) socialize(m, dt);
+  if (m.friend) { m.yaw = Math.atan2(m.friend.pos.x - m.pos.x, m.friend.pos.z - m.pos.z); }
+  else if (!moving) { const dx = HEAD.x - m.pos.x, dz = HEAD.z - m.pos.z; if (Math.hypot(dx, dz) > .2 && (!m.act || m.act === 'nod' || m.act === 'shake' || m.act === 'shrug' || m.act === 'wave' || m.act === 'hop')) m.yaw = Math.atan2(dx, dz); }
   // walls push it back, gravity pulls it down
   _mw.set(m.pos.x, m.pos.y + .18, m.pos.z); pushOut(_mw, .14, null); m.pos.x = _mw.x; m.pos.z = _mw.z;
   const gy = groundAt(m.pos.x, m.pos.z, m.pos.y + .45);
@@ -5963,7 +6054,7 @@ function claimDome() {
   miniiSave.owned.push(m.def.id); saveMiniis();
   minii.domeT = 1.4; m.state = 'free';
   squeak(m, 'happy', m.pos); setTimeout(() => squeak(m, 'happy', m.pos), 350);
-  showMsg(`${m.def.name} is yours! ${m.def.about} Talk to it: ${mode === 'vr' ? 'look at it up close and speak' : 'press N'}. The more you talk, the more it grows.`, 6);
+  showMsg(`${m.def.name} is yours! ${m.def.about} ${mode === 'vr' ? 'Grab it to hold it, let go by your shoulder to put it there, and talk to it.' : 'Hold left click on it to pick it up, B puts it on your shoulder, N to talk to it.'}`, 6);
   adoptPanel.dirty = true;
 }
 const _dray = new THREE.Ray(), _dhit = new V3(), _ddTmp = new V3();
@@ -6075,7 +6166,7 @@ function updateMiniiBoard() {
   if (!m || mode !== 'vr') { miniiBoard.mesh.visible = false; mb.open = false; return; }
   const dx = m.pos.x - HEAD.x, dz = m.pos.z - HEAD.z, d = Math.hypot(dx, dz);
   _mv.set(0, 0, -1).applyQuaternion(HEADQ); const look = _mv.dot(_mw.set(dx, m.pos.y + .3 - HEAD.y, dz).normalize());
-  if (!mb.open && d < 1.4 && look > .85 && !minii.dome?.touchT) { mb.open = true; mb.page = 'ask'; miniiBoard.dirty = true; }
+  if (!mb.open && d < 1.4 && look > (m.mode === 'shoulder' ? .6 : .85) && !minii.dome?.touchT) { mb.open = true; mb.page = 'ask'; miniiBoard.dirty = true; }
   else if (mb.open && (d > 2.4 || (look < .35 && now - minii.lastAskT > 4))) mb.open = false;
   miniiBoard.mesh.visible = mb.open; if (!mb.open) return;
   // beside the minii, at chest height, turned to you
@@ -6107,7 +6198,7 @@ $('#mbForm').addEventListener('submit', e => { e.preventDefault(); const v = $('
 $('#mbClose').addEventListener('click', closeMiniiBox);
 $('#mbSwap').addEventListener('click', () => { swapPet(); openMiniiBox(); });
 // other players' miniis: they follow their owner and copy whatever it's doing
-const MINII_ACTS = { nod: 1.4, shake: 1.5, shrug: 1.5, refuse: 1.8, sad: 2.5, hop: 1.2, spin: 1.4, wave: 1.8, dance: 6 };
+const MINII_ACTS = { chatter: 2.4, nod: 1.4, shake: 1.5, shrug: 1.5, refuse: 1.8, sad: 2.5, hop: 1.2, spin: 1.4, wave: 1.8, dance: 6 };
 function updateRemotePet(rp, dt) {
   const want = rp.alive && mode !== 'menu' ? rp.miId : '';
   if (rp.pet && rp.pet.def.id !== want) { scene.remove(rp.pet.M.g); rp.pet = null; }
@@ -6116,11 +6207,22 @@ function updateRemotePet(rp, dt) {
   const m = rp.pet;
   if (rp.miAct !== m.lastAct) { m.lastAct = rp.miAct; if (MINII_ACTS[rp.miAct]) doAct(m, rp.miAct, MINII_ACTS[rp.miAct]); }
   const f = new V3(0, 0, -1).applyQuaternion(rp.Q); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+  if (rp.miPlace === 1 || rp.miPlace === 2) {
+    const s = rp.miPlace === 1 ? -1 : 1, r = new V3(1, 0, 0).applyQuaternion(rp.Q); r.y = 0; r.normalize();
+    m.pos.copy(rp.H).addScaledVector(r, .2 * s * rp.S).addScaledVector(f, -.03).add(new V3(0, -.24 * rp.S, 0));
+    m.M.g.rotation.y = Math.atan2(f.x, f.z); animMinii(m, dt, false, 0); if (!m.act) m.M.head.rotation.y = Math.sin(now * .6) * .7; return;
+  }
+  if (rp.miPlace >= 3) {
+    const h = rp.hands[rp.miPlace === 3 ? 'left' : 'right'];
+    if (h.on) { m.pos.set(h.pos.x, h.pos.y - .2, h.pos.z); m.M.g.rotation.y = Math.atan2(rp.H.x - m.pos.x, rp.H.z - m.pos.z); animMinii(m, dt, false, 0); m.M.body.rotation.z = Math.sin(now * 5) * .12; return; }
+  }
+  // facing a friend it's playing with
+  const fr = minii.pet && minii.pet.pos.distanceTo(m.pos) < 1.8 && m.act ? minii.pet : null;
   const tx = rp.H.x + f.x * .85 - f.z * .5, tz = rp.H.z + f.z * .85 + f.x * .5, dx = tx - m.pos.x, dz = tz - m.pos.z, d = Math.hypot(dx, dz);
   if (d > 12) { m.pos.x = tx; m.pos.z = tz; }
   let moving = false, speed = 0;
   if (d > .45 && !m.act) { speed = Math.min(4.2, d * 2.2); moving = true; m.pos.x += dx / d * speed * dt; m.pos.z += dz / d * speed * dt; m.yaw = Math.atan2(dx, dz); }
-  else m.yaw = Math.atan2(rp.H.x - m.pos.x, rp.H.z - m.pos.z);
+  else m.yaw = fr ? Math.atan2(fr.pos.x - m.pos.x, fr.pos.z - m.pos.z) : Math.atan2(rp.H.x - m.pos.x, rp.H.z - m.pos.z);
   const gy = groundAt(m.pos.x, m.pos.z, Math.max(m.pos.y, rp.H.y - 1) + .45); m.pos.y += (gy - m.pos.y) * Math.min(1, dt * 12);
   let dy = m.yaw - m.M.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); m.M.g.rotation.y += dy * Math.min(1, dt * 10);
   animMinii(m, dt, moving, speed);
