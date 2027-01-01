@@ -4899,7 +4899,9 @@ function updateHaunt(dt) {
 // the warning outside, and the writing on the walls inside
 function bloodWriting(text, w, pos, rotY, size = 80) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
-  g.font = `${size}px "Rubik Wet Paint", sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(105,2,8,.92)'; g.fillText(text, 512, 150);
+  g.font = `${size}px "Rubik Wet Paint", sans-serif`;
+  const tw = g.measureText(text).width; if (tw > 960) { size = Math.floor(size * 960 / tw); g.font = `${size}px "Rubik Wet Paint", sans-serif`; }   // long words shrink to fit the wall
+  g.textAlign = 'center'; g.fillStyle = 'rgba(105,2,8,.92)'; g.fillText(text, 512, 150);
   for (let i = 0; i < 14; i++) { const x = R(160, 864), y = R(120, 160), l = R(20, 80); g.fillRect(x, y, R(2, 5), l); g.beginPath(); g.arc(x + 2, y + l, 4, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false }));
